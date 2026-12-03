@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include "math/vecmath.hpp"
+#include "param_ranges.hpp"
 
 namespace khaos {
     enum class DigitalModelId : uint8_t {
@@ -22,10 +23,16 @@ namespace khaos {
     struct ModelData {
         ModelType selected_model_type;
 
+        //Indexes of the parameters in the order decided by the structs below:
+        uint8_t p1, p2;
         /**
          *  The digital model that is currenly being executed.
          */
         DigitalModelId selected_digital_model;
+
+        // Array of MappedValues used in ParametersMenu
+        // TODO: to be defined better
+        std::array<daisy::MappedValue, PARAM_ITEM_COUNT> value_items;
 
         struct {
             math::vec3f x0;
