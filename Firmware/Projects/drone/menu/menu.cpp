@@ -1,6 +1,6 @@
-#include "menu.hpp"
-#include "../io/inputs.hpp"
 #include "../display/display.hpp"
+#include "../io/inputs.hpp"
+#include "menu.hpp"
 
 using namespace daisy;
 using namespace khaos;
@@ -8,39 +8,17 @@ using namespace khaos;
 // TODO: Initialize with proper display driver
 static UiCanvasDescriptor canvas_descriptor;
 
-static GraphPage graph_page{nullptr, nullptr};
+static GraphPage graph_page{nullptr};
 static ModelListMenu model_list_menu{nullptr};
-static ParametersMenu parameters_menu_P1{nullptr, true}, parameters_menu_P2{nullptr, false};
+static ParametersMenu parameters_menu_P1{nullptr, true};
+static ParametersMenu parameters_menu_P2{nullptr, false};
 
-// temporarily left
-/*
-class ParamItem : public AbstractMenu::CustomItem {
-    public:
-        int max_num = 3;
-        int which = 0;
-        
-        // do nothing; item drawing is handled by the menu
-        void Draw(OneBitGraphicsDisplay &display, int, int, Rectangle, bool) override {};
-        
-        [[nodiscard]] bool CanBeEnteredForEditing() const override { return true; }
-
-        void ModifyValue(int16_t increments, uint16_t steps_per_revolution, bool is_fn_button_pressed) override {
-            (void) is_fn_button_pressed;
-            (void) steps_per_revolution;
-            which += increments;
-        }
-};
-
-static ParamItem p1, p2;
-*/
-
-bool khaos::init_ui(UI &ui, UiEventQueue& queue, ModelData& data) {
+bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data) {
     if (graph_page.model_data != nullptr) {
         return false;
     }
 
     graph_page.model_data = &data;
-    graph_page.model_list_menu = &model_list_menu;
     model_list_menu.model_data = &data;
     parameters_menu_P1.model_data = &data;
     parameters_menu_P2.model_data = &data;
@@ -62,30 +40,27 @@ bool khaos::init_ui(UI &ui, UiEventQueue& queue, ModelData& data) {
     return true;
 }
 
-bool khaos::menu_is_open() {
-    return graph_page.get_menu_state() != GraphPage::MenuState::NoMenu;
-}
+GraphPage::GraphPage(ModelData *data_ref) : model_data(data_ref) {}
 
-GraphPage::GraphPage(ModelData *data_ref, ModelListMenu *model_list_menu)
-    : model_list_menu(model_list_menu)
-    , model_data(data_ref)
-{}
-
-GraphPage::MenuState GraphPage::get_menu_state() {
-    return menu_state;
-}
+GraphPage::MenuState GraphPage::get_menu_state() { return menu_state; }
 
 bool GraphPage::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
     if (encoder_id == io::ModelSelection && is_currently_active) {
-        GetParentUI()->OpenPage(*this->model_list_menu);
+        menu_state = MenuState::ShowingModelList;
+        GetParentUI()->OpenPage(model_list_menu);
         return true;
     }
 
     return true;
 }
 
-ModelListMenu::ModelListMenu() {
-    
+void GraphPage::OnFocusGained() { menu_state = MenuState::NoMenu; }
+
+ModelListMenu::ModelListMenu(ModelData *model_data) : model_data(model_data) {
+    // TODO: fare attenzione che ITEM_COUNT sia corretto...
+    constexpr size_t ITEM_COUNT = 3;
+    std::array<daisy::AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
+
     // Place your chaotic models here
 
     menu_items[0].text = "Rossler";
@@ -108,27 +83,31 @@ bool ModelListMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_curren
         // TODO: select digital model under cursor
         // auto idx = GetSelectedItemIdx();
 
-        if (is_currently_active) {
-            if (model_data != nullptr) {
-                model_data->selected_model_type = ModelType::Digital;
-                switch (GetSelectedItemIdx()) {
-                    case 0: {
-                        model_data->selected_digital_model = DigitalModelId::Rossler; 
-                        break;
-                    }
-                    case 1: {
-                        model_data->selected_digital_model = DigitalModelId::Halvorsen; 
-                        break;
-                    }
-                    case 2: {
-                        model_data->selected_digital_model = DigitalModelId::Sprott; 
-                        break;
-                    }
-                    default: break;
-                }
+        if (is_currently_active && model_data) {
+            auto selected_idx = GetSelectedItemIdx();
+
+            model_data->selected_model_type = ModelType::Digital;
+
+            switch (selected_idx) {
+            case 0: {
+                model_data->selected_digital_model = DigitalModelId::Rossler;
+                break;
             }
-            // call proper item function
-            ((AbstractMenu*) this)->OnOkayButton(1, false);
+            case 1: {
+                model_data->selected_digital_model = DigitalModelId::Halvorsen;
+                break;
+            }
+            case 2: {
+                model_data->selected_digital_model = DigitalModelId::Sprott;
+                break;
+            }
+            default:
+                break;
+            }
+
+            // Call proper item function: AbstractMenu already implements the correct
+            // functionality for us, so we manually invoke OnOkayButton
+            ((AbstractMenu *)this)->OnOkayButton(1, false);
 
             // close AFTER we opened the parameter menu, otherwise
             // the previous call won't see the parent ui
@@ -147,17 +126,16 @@ bool ModelListMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_curren
     return true;
 }
 
-// 
+//
 ParametersMenu::ParametersMenu(ModelData *model_data, bool isP1)
-    : model_data(model_data), isP1(isP1)
-{
+    : model_data(model_data), isP1(isP1) {
     // TODO: Define value_items array
 
     /*
 
     constexpr size_t ITEM_COUNT = 5;
     std::array<AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
-    
+
     // P1 mapping, P2 mapping: P1 -> A, P2 -> C
     menu_items[0].text = "P1";
     menu_items[0].type = AbstractMenu::ItemType::customItem;
@@ -166,122 +144,76 @@ ParametersMenu::ParametersMenu(ModelData *model_data, bool isP1)
     menu_items[1].text = "P2";
     menu_items[1].type = AbstractMenu::ItemType::customItem;
     menu_items[1].asCustomItem.itemObject = &p2;
-    
+
     menu_items[ITEM_COUNT-1].text = "Confirm";
     menu_items[ITEM_COUNT-1].type = AbstractMenu::ItemType::closeMenuItem;
     */
-
 }
 
-void ParametersMenu::OnShow(){
+void ParametersMenu::OnShow() {
 
     // TODO: move value_items array inside ModelData
-    switch(model_data->selected_digital_model){
-        case DigitalModelId::Rossler: {
-            menu_items[0].text = "a";
-            menu_items[0].type = AbstractMenu::ItemType::valueItem;
-            menu_items[0].asMappedValueItem.valueToModify = &(model_data->value_items[0]);
+    switch (model_data->selected_digital_model) {
+    case DigitalModelId::Rossler: {
+        menu_items[0].text = "a";
+        menu_items[0].type = AbstractMenu::ItemType::valueItem;
+        menu_items[0].asMappedValueItem.valueToModify = &model_data->rossler.user_a;
 
-            menu_items[1].text = "b";
-            menu_items[1].type = AbstractMenu::ItemType::valueItem;
-            menu_items[1].asMappedValueItem.valueToModify = &(model_data->value_items[1]);
+        menu_items[1].text = "b";
+        menu_items[1].type = AbstractMenu::ItemType::valueItem;
+        menu_items[1].asMappedValueItem.valueToModify = &model_data->rossler.user_b;
 
-            menu_items[2].text = "c";
-            menu_items[2].type = AbstractMenu::ItemType::valueItem;
-            menu_items[2].asMappedValueItem.valueToModify = &(model_data->value_items[2]);
+        menu_items[2].text = "c";
+        menu_items[2].type = AbstractMenu::ItemType::valueItem;
+        menu_items[2].asMappedValueItem.valueToModify = &model_data->rossler.user_c;
 
-            Init(menu_items.data(), 3, Orientation::upDownSelectLeftRightModify, false);
-            break;
-        }
-        case DigitalModelId::Halvorsen:{
-            menu_items[0].text = "a";
-            menu_items[0].type = AbstractMenu::ItemType::valueItem;
-            menu_items[0].asMappedValueItem.valueToModify = &(model_data->value_items[0]);
-
-            Init(menu_items.data(), 1, Orientation::upDownSelectLeftRightModify, false);
-            break;
-        }
-        case DigitalModelId::Sprott:{
-            menu_items[0].text = "a";
-            menu_items[0].type = AbstractMenu::ItemType::valueItem;
-            menu_items[0].asMappedValueItem.valueToModify = &(model_data->value_items[0]);
-
-            menu_items[1].text = "b";
-            menu_items[1].type = AbstractMenu::ItemType::valueItem;
-            menu_items[1].asMappedValueItem.valueToModify = &(model_data->value_items[1]);
-
-            Init(menu_items.data(), 2, Orientation::upDownSelectLeftRightModify, false);
-            break;
-        }
-        default:{
-            break;
-        }
+        Init(menu_items.data(), 3, Orientation::upDownSelectLeftRightModify, false);
+        break;
     }
+    case DigitalModelId::Halvorsen: {
+        menu_items[0].text = "a";
+        menu_items[0].type = AbstractMenu::ItemType::valueItem;
+        menu_items[0].asMappedValueItem.valueToModify = &model_data->halvorsen.user_a;
 
+        Init(menu_items.data(), 1, Orientation::upDownSelectLeftRightModify, false);
+        break;
+    }
+    case DigitalModelId::Sprott: {
+        menu_items[0].text = "a";
+        menu_items[0].type = AbstractMenu::ItemType::valueItem;
+        menu_items[0].asMappedValueItem.valueToModify = &model_data->sprott.user_a;
 
+        menu_items[1].text = "b";
+        menu_items[1].type = AbstractMenu::ItemType::valueItem;
+        menu_items[1].asMappedValueItem.valueToModify = &model_data->sprott.user_b;
+
+        Init(menu_items.data(), 2, Orientation::upDownSelectLeftRightModify, false);
+        break;
+    }
+    default: {
+        break;
+    }
+    }
 }
 
 bool ParametersMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
     // TODO: implement back/confirm
     // TODO: implement the deletion of the chosen parameter for P1 in P2
-    if(encoder_id == io::ModelSelection){
-        if(is_currently_active){
+    if (encoder_id == io::ModelSelection) {
+        if (is_currently_active) {
+            auto selected_idx = GetSelectedItemIdx();
 
             // Assigns the parameter to encoders P1 or P2
             // TODO: true assign of the encoders
             // (For now, it only changes a data structure in model_data)
-            switch (GetSelectedItemIdx()){
-                case 0:{
-                    if(isP1){
-                        model_data->p1 = 0;
-                    }else{
-                        model_data->p2 = 0;
-                    }
-                    break;
-                }
-                case 1:{
-                    if(isP1){
-                        model_data->p1 = 1;
-                    }else{
-                        model_data->p2 = 1;
-                    }
-                    break;
-                }
-                case 2:{
-                    if(isP1){
-                        model_data->p1 = 2;
-                    }else{
-                        model_data->p2 = 2;
-                    }
-                    break;
-                }
-                case 3:{
-                    if(isP1){
-                        model_data->p1 = 3;
-                    }else{
-                        model_data->p2 = 3;
-                    }
-                    break;
-                }
-                case 4:{
-                    if(isP1){
-                        model_data->p1 = 4;
-                    }else{
-                        model_data->p2 = 4;
-                    }
-                    break;
-                }
-                default:
-                    break;
+            if (isP1) {
+                model_data->p1 = selected_idx;
+                GetParentUI()->OpenPage(parameters_menu_P2);
+            } else {
+                model_data->p2 = selected_idx;
             }
 
-            if(isP1){
-                GetParentUI()->OpenPage(parameters_menu_P2);
-                Close();
-            }
-            else{
-                Close();
-            }
+            Close();
         }
     }
     return true;
@@ -298,101 +230,97 @@ OptionsMenu::OptionsMenu() {
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);
 }
 
-
-void GraphPage::Draw(const UiCanvasDescriptor& canvas) {
-    auto driver = static_cast<display::DisplayDriver*>(canvas.handle_);
-    driver->SetCursor(16,32);
+void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
+    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
+    driver->SetCursor(16, 32);
     driver->WriteString("Graph going...", Font_6x8, true);
 }
 
-void ModelListMenu::Draw(const UiCanvasDescriptor& canvas) {
-    auto driver = static_cast<display::DisplayDriver*>(canvas.handle_);
-    uint8_t idx, drawn_items[3], rect_position;
+void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
+    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
+    uint8_t idx;
+    uint8_t rect_position;
+    std::array<uint8_t, 3> drawn_items;
+
     idx = GetSelectedItemIdx();
 
-    // TO DO: 
-    // - show three dots at the beginning or at the ending of the list 
+    // TO DO:
+    // - show three dots at the beginning or at the ending of the list
     //      if more than three models can be selected
     // - Logic to manage less than three models selection
-    if(idx == 0){
+    if (idx == 0) {
         drawn_items[0] = idx;
-        drawn_items[1] = idx+1;
-        drawn_items[2] = idx+2;
+        drawn_items[1] = idx + 1;
+        drawn_items[2] = idx + 2;
         rect_position = 0;
-    }
-    else if(idx == menu_items.size()){
-        drawn_items[0] = idx-2;
-        drawn_items[1] = idx-1;
+    } else if (idx == menu_items.size()) {
+        drawn_items[0] = idx - 2;
+        drawn_items[1] = idx - 1;
         drawn_items[2] = idx;
         rect_position = 1;
-    }
-    else{
-        drawn_items[0] = idx-1;
+    } else {
+        drawn_items[0] = idx - 1;
         drawn_items[1] = idx;
-        drawn_items[2] = idx+1;
+        drawn_items[2] = idx + 1;
         rect_position = 2;
     }
     // First position of the shown list
-    driver->SetCursor(4,4);
+    driver->SetCursor(4, 4);
     driver->WriteString(menu_items[drawn_items[0]].text, Font_6x8, true);
     // Second position of the shown list
-    driver->SetCursor(4,14);
+    driver->SetCursor(4, 14);
     driver->WriteString(menu_items[drawn_items[1]].text, Font_6x8, true);
     // Third position of the shown list
-    driver->SetCursor(4,24);
+    driver->SetCursor(4, 24);
     driver->WriteString(menu_items[drawn_items[2]].text, Font_6x8, true);
     // Model selection
-    driver->DrawRect(1, rect_position*10, 60, rect_position*10+9, true, false);
+    driver->DrawRect(1, rect_position * 10, 60, rect_position * 10 + 9, true, false);
 }
 
 // NOTE: not used yet
-void OptionsMenu::Draw(const UiCanvasDescriptor& canvas) {
-    auto driver = static_cast<display::DisplayDriver*>(canvas.handle_);
+void OptionsMenu::Draw(const UiCanvasDescriptor &canvas) {
+    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
 
     // TODO: implement drawing
-    (void) driver;
+    (void)driver;
 }
 
-void ParametersMenu::Draw(UiCanvasDescriptor const& canvas) {
-    auto driver = static_cast<display::DisplayDriver*>(canvas.handle_);
+void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
+    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
     uint8_t idx, drawn_items[3], rect_position;
     idx = GetSelectedItemIdx();
 
-    driver->SetCursor(4,4);
-    if(isP1){
+    driver->SetCursor(4, 4);
+    if (isP1) {
         driver->WriteString("P1", Font_6x8, true);
-    }else{
+    } else {
         driver->WriteString("P2", Font_6x8, true);
     }
-    if(idx == 0){
+    if (idx == 0) {
         drawn_items[0] = idx;
-        drawn_items[1] = idx+1;
-        drawn_items[2] = idx+2;
+        drawn_items[1] = idx + 1;
+        drawn_items[2] = idx + 2;
         rect_position = 0;
-    }
-    else if(idx == menu_items.size()){
-        drawn_items[0] = idx-2;
-        drawn_items[1] = idx-1;
+    } else if (idx == menu_items.size()) {
+        drawn_items[0] = idx - 2;
+        drawn_items[1] = idx - 1;
         drawn_items[2] = idx;
         rect_position = 1;
-    }
-    else{
-        drawn_items[0] = idx-1;
+    } else {
+        drawn_items[0] = idx - 1;
         drawn_items[1] = idx;
-        drawn_items[2] = idx+1;
+        drawn_items[2] = idx + 1;
         rect_position = 2;
     }
     // First position of the shown list
-    driver->SetCursor(6,14);
+    driver->SetCursor(6, 14);
     driver->WriteString(menu_items[drawn_items[0]].text, Font_6x8, true);
     // Second position of the shown list
-    driver->SetCursor(6,24);
+    driver->SetCursor(6, 24);
     driver->WriteString(menu_items[drawn_items[1]].text, Font_6x8, true);
     // Third position of the shown list
-    driver->SetCursor(6,34);
+    driver->SetCursor(6, 34);
     driver->WriteString(menu_items[drawn_items[2]].text, Font_6x8, true);
     // Model selection
-    driver->DrawRect(1, rect_position*10, 60, rect_position*10+19, true, false);
+    driver->DrawRect(1, rect_position * 10, 60, rect_position * 10 + 19, true, false);
 };
-
-

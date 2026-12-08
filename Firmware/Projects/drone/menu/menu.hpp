@@ -15,21 +15,17 @@ namespace khaos {
     /// Initializes the UI and provides it with a reference to the model parameters.
     bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, ModelData& data);
 
-    /// True if a menu is open over the GraphPage
-    bool menu_is_open();
-
     class ModelListMenu : public daisy::AbstractMenu {
         private:
             ModelData *model_data;
-            // TODO: the menu should be organized like this:
-            // daisy::AbstractMenu::Orientation::upDownSelectLeftRightModify
-        public:
 
-            
+            friend decltype(init_ui) init_ui;
+
+        public:
             std::array<daisy::AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
 
             /// Default initialization for the model list menu.
-            ModelListMenu(ModelData *model_data);
+            ModelListMenu(ModelData*);
 
             bool OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) override;
 
@@ -89,12 +85,6 @@ namespace khaos {
      */
     class GraphPage : public daisy::UiPage {
     private:
-        // TODO: create leaf pages
-        ModelListMenu *model_list_menu;
-        // OptionListMenu option_list_menu;
-        
-        // daisy::UiPage *model_list_page, *options_page;
-
         /**
          *  Information about both running and suspended models,
          *  shared with other components.
@@ -110,9 +100,11 @@ namespace khaos {
         friend decltype(init_ui) init_ui;
 
     public:
-        GraphPage(ModelData*, ModelListMenu*);
+        GraphPage(ModelData*);
 
         MenuState get_menu_state();
+
+        void OnFocusGained() override;
 
         bool OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) override;
 
