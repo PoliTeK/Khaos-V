@@ -58,8 +58,5 @@ RawInputData InputHandles::read_inputs() {
     /* Control Voltages */
     data.cvs[0] = adc.Get(ADC_CV0);
     data.cvs[1] = adc.Get(ADC_CV1);
-
     return data;
 }
-
-

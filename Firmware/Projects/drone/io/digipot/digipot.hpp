@@ -9,6 +9,10 @@
 // R_WB = R/N, where N is a natural number from 0x000 to 0x100
 
 namespace digipot {
+    /* Digipot: 8-bit rheostat, R_WB = R/N with N in 0x000..0x100 (257 positions) */
+    constexpr uint16_t FULL_SCALE = 0x100;
+    constexpr size_t NUM_WIPERS = 4;
+
     /// @brief Wiper selection codes.
     enum class Wiper : std::uint8_t {
         Wiper0 = 0x0,
