@@ -285,7 +285,7 @@ void init_timers() {
  * 
  *  Called ONLY from the main-loop context (input timer -> pending_refresh).
  */
-void process_inputs(I2CHandle i2c_handle, const io::RawInputData& in) {
+void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in) {
     // Last applied encoder values to derive per-frame deltas of the cumulative increments
     static std::array<int32_t, 4> last_inc = {0,0,0,0};
 
