@@ -138,21 +138,21 @@ int main() {
 
     hw.PrintLine("%s Successfully initialized I/O peripherals", LOG_LABEL);
 
-    hw.Print("%s Init I2C Port 1: ", LOG_LABEL);
-    if (io::init_i2c(i2c_handle) == daisy::I2CHandle::Result::OK) {
-        hw.PrintLine("%s", LOG_OK);
-    } else {
-        hw.PrintLine("%s", LOG_ERROR);
-        goto bad_init;
-    }
+    // hw.Print("%s Init I2C Port 1: ", LOG_LABEL);
+    // if (io::init_i2c(i2c_handle) == daisy::I2CHandle::Result::OK) {
+    //     hw.PrintLine("%s", LOG_OK);
+    // } else {
+    //     hw.PrintLine("%s", LOG_ERROR);
+    //     goto bad_init;
+    // }
 
-    hw.Print("%s Check digipots: ", LOG_LABEL);
-    if (i2c_check_addr(i2c_handle, khaos::io::I2C_DIGIPOT_ADDRESS) == I2CHandle::Result::OK) {
-        hw.PrintLine("%s", LOG_OK);
-    } else {
-        hw.PrintLine("%s", LOG_ERROR);
-        goto bad_init;
-    }
+    // hw.Print("%s Check digipots: ", LOG_LABEL);
+    // if (i2c_check_addr(i2c_handle, khaos::io::I2C_DIGIPOT_ADDRESS) == I2CHandle::Result::OK) {
+    //     hw.PrintLine("%s", LOG_OK);
+    // } else {
+    //     hw.PrintLine("%s", LOG_ERROR);
+    //     goto bad_init;
+    // }
 
     display::init(display);
     hw.PrintLine("%s Display initialized successfully", LOG_LABEL);
@@ -170,7 +170,8 @@ int main() {
     while (true) {
         // Process input data if new data is available
         if (input.pending_refresh.exchange(false, std::memory_order_acquire)) {
-            process_inputs(i2c_handle, input.read_inputs());
+            // process_inputs(i2c_handle, input.read_inputs());
+            hw.PrintLine("Inputs! :3");
         }
 
         // Update UI and refresh display
@@ -178,11 +179,13 @@ int main() {
             // TODO: manage display stuff...
             // ui_handle.Process();
             
+            hw.PrintLine("Refresh! :3");
+
             display.Fill(true);
             display.Update();
         }
 
-        __WFE(); // low powah
+        //__WFI(); // low powah
     }
 
 bad_init:
@@ -197,7 +200,7 @@ bad_init:
     hw.DeInit();
 
     while (true) {
-        __WFE();
+        __WFI();
     }
 }
 
@@ -240,13 +243,13 @@ void init_timers() {
     /*
         Calculations:
         - 16 bit timer => counts up to 2^16 - 1 = 65'536
-        - Timer base frequency: 200kHz
+        - Timer base frequency: 200 MHz
           this would overflow multiple times in one second
-        - With 3999 prescaler, the frequency becomes 200kHz / (1 + 3999) = 50kHz
+        - With 3999 prescaler, the frequency becomes 200 MHz / (1 + 3999) = 50 kHz
           So, in one second, the counter goes up by 50'000, safely below the overflow limit
-        - INPUT_SAMPLE_RATE might be about 50Hz (we will tune it)
-          With this value, the period becomes 50kHz / 50Hz = 10'000 counts
-        - DISPLAY_REFRESH_RATE might be 30Hz or even lower, but still greater than 1
+        - INPUT_SAMPLE_RATE might be about 50 Hz (we will tune it)
+          With this value, the period becomes 50 kHz / 50 Hz = 10'000 counts
+        - DISPLAY_REFRESH_RATE might be 30 Hz or even lower, but still greater than 1
           Because of this, the display timer won't overflow either.
 
         The timer will reset the counter after this value.
