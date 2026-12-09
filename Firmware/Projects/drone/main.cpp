@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cmath>
 #include <limits>
 
 #include <daisy_seed.h>
@@ -77,7 +76,6 @@ void output_dma_callback(uint16_t **out, size_t size);
 void display_refresh_callback(void *data);
 
 static void process_inputs(const io::RawInputData& in);
-static void write_digipot(digipot::Wiper wiper, float normalized);
 static inline uint16_t remap_to_u12(float v, float scale);
 
 /* --- Global variables ------------------------------------------------------------------------- */
@@ -268,39 +266,6 @@ void init_timers() {
 /* --- Input processing (main-loop context only) ------------------------------------------------ */
 
 /**
-* Writes to a digipot wiper only when the value actually changed,
-* to avoid hammering the I2C bus at every input tick.
-*/
-
-static void write_digipot(digipot::Wiper wiper, float normalized) {
-    static std::array<uint16_t, digipot::NUM_WIPERS> cache{
-        0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF
-    };
-
-    size_t idx;
-
-    switch (wiper) {
-        case digipot::Wiper::Wiper0: idx = 0; break;
-        case digipot::Wiper::Wiper1: idx = 1; break;
-        case digipot::Wiper::Wiper2: idx = 2; break;
-        case digipot::Wiper::Wiper3: idx = 3; break;
-        default: return;
-    }
-
-    // [0, 1] -> 0..256 (inclusive) with rounding
-
-    float scaled = std::clamp(normalized, 0.0f, 1.0f) * static_cast<float>(DIGIPOT_FULL_SCALE);
-    uint16_t code = std::lround(scaled);
-
-    if (cache[idx] != code) {
-        if(io::set_potentiometer(i2c_handle, wiper, code) == I2CHandle::Result::OK) {
-            cache[idx] = code;
-        }
-        // on error retry at the next tick, value was not confirmed
-    }
-}
-
-/**
  *  Transforms raw input data (encoder deltas + CVs) into model parameters.
  * 
  *  - Encoders 0/1 set the USER BASE of the active model parameters;
@@ -347,8 +312,8 @@ static void process_inputs(const io::RawInputData& in) {
             model_data.analog1.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
             model_data.analog1.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
             // Digipot writes (blocking I2C is fine here: main context, 20 Hz, cached)
-            write_digipot(digipot::Wiper::Wiper0, model_data.analog1.user_a);
-            write_digipot(digipot::Wiper::Wiper1, model_data.analog1.user_b);
+            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper0, model_data.analog1.user_a);
+            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper1, model_data.analog1.user_b);
             break;
         }
         case ModelType::Analog2: {
@@ -357,8 +322,8 @@ static void process_inputs(const io::RawInputData& in) {
             p.user_b = std::clamp(p.user_b + db, 0.0f, 1.0f);
             model_data.analog2.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
             model_data.analog2.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
-            write_digipot(digipot::Wiper::Wiper2, model_data.analog2.user_a);
-            write_digipot(digipot::Wiper::Wiper3, model_data.analog2.user_b);
+            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper2, model_data.analog2.user_a);
+            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper3, model_data.analog2.user_b);
             break;
         }
         case ModelType::Digital:{

@@ -6,7 +6,7 @@ using namespace daisy;
 using namespace khaos;
 
 // TODO: Initialize with proper display driver
-static UiCanvasDescriptor canvas_descriptor;
+static UiCanvasDescriptor canvas_descriptor{};
 
 static GraphPage graph_page{nullptr};
 static ModelListMenu model_list_menu{nullptr};
@@ -107,7 +107,7 @@ bool ModelListMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_curren
 
             // Call proper item function: AbstractMenu already implements the correct
             // functionality for us, so we manually invoke OnOkayButton
-            ((AbstractMenu *)this)->OnOkayButton(1, false);
+            static_cast<AbstractMenu*>(this)->OnOkayButton(1, false);
 
             // close AFTER we opened the parameter menu, otherwise
             // the previous call won't see the parent ui

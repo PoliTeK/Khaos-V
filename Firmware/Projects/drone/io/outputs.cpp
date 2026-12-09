@@ -1,4 +1,7 @@
 #include "outputs.hpp"
+#include "digipot/digipot.hpp"
+
+#include <array>
 
 using namespace daisy;
 
@@ -19,4 +22,31 @@ namespace khaos::io {
         return i2c.Init(i2c_config);
     }
 
+    void write_digipot_cached(I2CHandle i2c_handle, digipot::Wiper wiper, float normalized) {
+        static std::array<uint16_t, digipot::NUM_WIPERS> cache{
+            0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF
+        };
+
+        size_t idx;
+
+        switch (wiper) {
+            case digipot::Wiper::Wiper0: idx = 0; break;
+            case digipot::Wiper::Wiper1: idx = 1; break;
+            case digipot::Wiper::Wiper2: idx = 2; break;
+            case digipot::Wiper::Wiper3: idx = 3; break;
+            default: return;
+        }
+
+        // [0, 1] -> 0..256 (inclusive) with rounding
+
+        float scaled = std::clamp(normalized, 0.0f, 1.0f) * static_cast<float>(digipot::FULL_SCALE);
+        uint16_t code = std::lround(scaled);
+
+        if (cache[idx] != code) {
+            if(io::set_potentiometer(i2c_handle, wiper, code) == I2CHandle::Result::OK) {
+                cache[idx] = code;
+            }
+            // on error retry at the next tick, value was not confirmed
+        }
+    }
 }

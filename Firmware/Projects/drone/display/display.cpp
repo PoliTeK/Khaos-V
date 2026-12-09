@@ -4,12 +4,12 @@ using namespace daisy;
 using namespace khaos::display;
 
 void clear_cd(const UiCanvasDescriptor& canvas) {
-    auto display = ((DisplayDriver*) canvas.handle_);
+    auto display = static_cast<DisplayDriver*>(canvas.handle_);
     display->Fill(false);
 }
 
 void flush_cd(const UiCanvasDescriptor& canvas) {
-    auto display = ((DisplayDriver*) canvas.handle_);
+    auto display = static_cast<DisplayDriver*>(canvas.handle_);
     display->Update();
 }
 

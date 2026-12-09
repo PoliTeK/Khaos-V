@@ -11,8 +11,6 @@ namespace khaos {
     constexpr float SPROTT_A_MIN = 0.0f, SPROTT_A_MAX = 4.00f;
     constexpr float SPROTT_B_MIN = 0.0f, SPROTT_B_MAX = 4.00f;
 
-    constexpr uint16_t DIGIPOT_FULL_SCALE = 0x100;
-
     /* DAC remapping scales: conservative estimates of the attractor amplitude,
     to be tuned with an oscilloscope. The remap centers the value around
     half scale and clamps to the 12-bit DAC range. */
