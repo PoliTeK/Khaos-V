@@ -38,10 +38,9 @@ using namespace daisy;
 using namespace khaos;
 
 /* --- Configuration ---------------------------------------------------------------------------- */
-constexpr bool DEBUG = true;
 constexpr const char *LOG_LABEL = "[Khaos-V]";
-constexpr const char *LOG_ERROR = "Error";
-constexpr const char *LOG_OK    = "Success";
+constexpr const char *LOG_ERROR = "ERROR";
+constexpr const char *LOG_OK    = "SUCCESS";
 
 constexpr uint32_t INPUT_SAMPLE_RATE = 20; // per second
 
@@ -76,8 +75,11 @@ void input_timer_callback(void *data);
 void output_dma_callback(uint16_t **out, size_t size);
 void display_refresh_callback(void *data);
 
-// TODO: process_inputs should not write to the digipots... refactor
-void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in);
+void process_inputs(const io::RawInputData& in);
+
+// NOTE: this function is blocking!
+// If the digipots are not connected, this will stall forever
+void write_outputs(I2CHandle &i2c_handle);
 
 static inline uint16_t remap_to_u12(float v, float scale);
 
@@ -117,7 +119,13 @@ int main() {
     daisy::I2CHandle i2c_handle;
 
     hw.Init();
-    hw.StartLog(DEBUG);
+
+#ifdef DEBUG
+    hw.StartLog(true);
+#else
+    hw.StartLog(false);
+#endif
+
     hw.PrintLine("%s Starting initialization...", LOG_LABEL);
 
     // get_writer() and get_reader() must be called BEFORE any callback can run
@@ -136,8 +144,9 @@ int main() {
     output.init_peripherals();
     init_timers();
 
-    hw.PrintLine("%s Successfully initialized I/O peripherals", LOG_LABEL);
+    hw.PrintLine("%s I/O peripherals initialization: %s", LOG_LABEL, LOG_OK);
 
+    // TODO: re-enable when the digipots are connected
     // hw.Print("%s Init I2C Port 1: ", LOG_LABEL);
     // if (io::init_i2c(i2c_handle) == daisy::I2CHandle::Result::OK) {
     //     hw.PrintLine("%s", LOG_OK);
@@ -154,10 +163,18 @@ int main() {
     //     goto bad_init;
     // }
 
+    // there is no way to check if this fails
+    hw.PrintLine("%s Display initialization...", LOG_LABEL);
     display::init(display);
-    hw.PrintLine("%s Display initialized successfully", LOG_LABEL);
 
-    khaos::init_ui(ui_handle, ui_event_queue, model_data_writer.data());
+    // this can't fail the first time it's called
+    hw.PrintLine("%s UI initialization: ", LOG_LABEL);
+    if (khaos::init_ui(ui_handle, ui_event_queue, model_data_writer.data())) {
+        hw.PrintLine("%s", LOG_OK);
+    } else {
+        hw.PrintLine("%s", LOG_ERROR);
+        goto bad_init;
+    }
 
     // Tasks:
     // - read input
@@ -165,18 +182,21 @@ int main() {
     // - output digital oscillator
     // - manage display
 
-    hw.PrintLine("%s System initialized successfully", LOG_LABEL);
+    hw.PrintLine("%s System initialization: %s", LOG_LABEL, LOG_OK);
 
     while (true) {
         // Process input data if new data is available
         if (input.pending_refresh.exchange(false, std::memory_order_acquire)) {
-            // process_inputs(i2c_handle, input.read_inputs());
-            hw.PrintLine("Inputs! :3");
+            process_inputs(input.read_inputs());
+
+            // TODO: re-enable when the digipots are connected
+            // write_outputs(i2c_handle);
+
+            model_data_writer.swap();
         }
 
         // Update UI and refresh display
         if (display_pending_refresh.exchange(false, std::memory_order_acquire)) {
-            // TODO: manage display stuff...
             // ui_handle.Process();
             
             hw.PrintLine("Refresh! :3");
@@ -184,13 +204,11 @@ int main() {
             display.Fill(true);
             display.Update();
         }
-
-        //__WFI(); // low powah
     }
 
 bad_init:
     hw.SetLed(true);
-    hw.PrintLine("%s Something went wrong during the initialization", LOG_LABEL);
+    hw.PrintLine("%s System initialization: %s", LOG_LABEL, LOG_ERROR);
 
     output.dac.Stop();
     display_timer.DeInit();
@@ -200,7 +218,7 @@ bad_init:
     hw.DeInit();
 
     while (true) {
-        __WFI();
+        __WFE(); // low powah
     }
 }
 
@@ -255,23 +273,25 @@ void init_timers() {
         The timer will reset the counter after this value.
     */
 
+    constexpr uint32_t PRESCALER = 3999;
+
     /* Input management timer */
     config.dir = TimerHandle::Config::CounterDir::UP;
     config.enable_irq = true; // needed for user callback
     config.periph = TimerHandle::Config::Peripheral::TIM_3;
     input_timer.Init(config);
     input_timer.SetCallback(input_timer_callback);
-    input_timer.SetPrescaler(3999);
+    input_timer.SetPrescaler(PRESCALER);
     input_timer.SetPeriod(input_timer.GetFreq() / INPUT_SAMPLE_RATE);
     input_timer.Start();
 
-    /* Output management timer */
+    /* Display refresh timer */
     config.dir = TimerHandle::Config::CounterDir::UP;
     config.enable_irq = true; // needed for user callback
     config.periph = TimerHandle::Config::Peripheral::TIM_4;
     display_timer.Init(config);
     display_timer.SetCallback(display_refresh_callback);
-    display_timer.SetPrescaler(3999); // avoids overflow since the timer is 16-bit
+    display_timer.SetPrescaler(PRESCALER); // avoids overflow since the timer is 16-bit
     display_timer.SetPeriod(display_timer.GetFreq() / DISPLAY_REFRESH_RATE);
     display_timer.Start();
 }
@@ -288,7 +308,7 @@ void init_timers() {
  * 
  *  Called ONLY from the main-loop context (input timer -> pending_refresh).
  */
-void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in) {
+void process_inputs(const io::RawInputData& in) {
     // Last applied encoder values to derive per-frame deltas of the cumulative increments
     static std::array<int32_t, 4> last_inc = {0,0,0,0};
 
@@ -298,8 +318,8 @@ void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in) {
 
     auto& model_data = model_data_writer.data();
 
-    constexpr size_t ENC_P1 = static_cast<size_t>(io::InputId::Parameter1);
-    constexpr size_t ENC_P2 = static_cast<size_t>(io::InputId::Parameter2);
+    constexpr auto ENC_P1 = static_cast<size_t>(io::InputId::Parameter1);
+    constexpr auto ENC_P2 = static_cast<size_t>(io::InputId::Parameter2);
 
     /* ---- 1. Encoder deltas -> parameter bases ---- */
     float da = static_cast<float>(in.encoder_increments[ENC_P1] - last_inc[ENC_P1]) / io::ROTARY_ENCODER_RANGE_TICKS;
@@ -330,9 +350,6 @@ void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in) {
             // Effective value = encoder base + CV contribution, clamped
             model_data.analog1.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
             model_data.analog1.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
-            // Digipot writes (blocking I2C is fine here: main context, 20 Hz, cached)
-            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper0, model_data.analog1.user_a);
-            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper1, model_data.analog1.user_b);
             break;
         }
         case ModelType::Analog2: {
@@ -344,8 +361,6 @@ void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in) {
 
             model_data.analog2.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
             model_data.analog2.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
-            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper2, model_data.analog2.user_a);
-            io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper3, model_data.analog2.user_b);
             break;
         }
         case ModelType::Digital:{
@@ -407,9 +422,16 @@ void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in) {
         }
         default: break;
     }
+}
 
-    /* ---- 4. Publish the snapshot for the DAC callback ---- */
-    model_data_writer.swap();
+void write_outputs(I2CHandle& i2c_handle) {
+    auto& model_data = model_data_writer.data();
+
+    // Digipot writes (blocking I2C is fine here: main context, 20 Hz, cached)
+    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper0, model_data.analog1.user_a);
+    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper1, model_data.analog1.user_b);
+    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper2, model_data.analog2.user_a);
+    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper3, model_data.analog2.user_b);
 }
 
 /* --- Callbacks -------------------------------------------------------------------------------- */
@@ -510,3 +532,4 @@ void output_dma_callback(uint16_t **out, size_t size) {
 void display_refresh_callback(void *data) {
     display_pending_refresh.store(true, std::memory_order_release);
 }
+

@@ -14,6 +14,7 @@ static ParametersMenu parameters_menu_P1{nullptr, true};
 static ParametersMenu parameters_menu_P2{nullptr, false};
 
 bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data) {
+    // ensure this wasn't initialized already
     if (graph_page.model_data != nullptr) {
         return false;
     }
