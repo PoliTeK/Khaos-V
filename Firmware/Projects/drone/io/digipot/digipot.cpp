@@ -1,4 +1,5 @@
 #include "digipot.hpp"
+#include <array>
 
 namespace digipot {
     using namespace daisy;
@@ -22,13 +23,13 @@ namespace digipot {
     I2CHandle::Result set_value(I2CHandle &i2c, uint16_t address, Wiper wiper, uint16_t value, uint32_t timeout_ms) {
         auto wiper_addr = static_cast<uint8_t>(wiper);
 
-        uint8_t data[2];
+        std::array<uint8_t, 2> data;
         // Command: Write data. Four MSBs address the wiper.
         // Then two command bits (00 = write). Two LSBs are data bits D9:8. D9 is unused.
         data[0] = (wiper_addr << 4) | ((value >> 8) & 1); // A3:A0 0 0 D9:D8
         data[1] = value & 0xFF; // D7:0
 
         // Timeout in milliseconds
-        return i2c.TransmitBlocking(address, data, sizeof(data)/sizeof(*data), timeout_ms);
+        return i2c.TransmitBlocking(address, data.data(), data.size(), timeout_ms);
     }
 }

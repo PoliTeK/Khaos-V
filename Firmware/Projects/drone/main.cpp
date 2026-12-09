@@ -29,6 +29,7 @@
 
 #include "menu/menu.hpp"
 
+#include "sync/OverwriteRing.hpp"
 #include "sync/TriBuf.hpp"
 
 #include "param_ranges.hpp"
@@ -75,7 +76,9 @@ void input_timer_callback(void *data);
 void output_dma_callback(uint16_t **out, size_t size);
 void display_refresh_callback(void *data);
 
-static void process_inputs(const io::RawInputData& in);
+// TODO: process_inputs should not write to the digipots... refactor
+void process_inputs(I2CHandle &i2c_handle, const io::RawInputData& in);
+
 static inline uint16_t remap_to_u12(float v, float scale);
 
 /* --- Global variables ------------------------------------------------------------------------- */
@@ -97,10 +100,10 @@ static TriBuf<ModelData> model_data_sync;
 static TriBuf<ModelData>::Writer model_data_writer; // owner: main loop
 static TriBuf<ModelData>::Reader model_data_reader; // owner: output_dma_callback (DAC callback)
 
-/// I2C handle for the digipots
-static daisy::I2CHandle i2c_handle; // global so that process_inputs can write to the digipots
+constexpr size_t GRAPH_SAMPLE_COUNT = 16;
+constexpr size_t SAMPLE_RING_SIZE = GRAPH_SAMPLE_COUNT * 2;
 
-static std::array<std::array<uint16_t, OUTPUT_BUFFER_SIZE>, 2> output_buf;
+static OverwriteRing<math::vec2f, SAMPLE_RING_SIZE> sample_ring;
 
 static std::atomic_bool display_pending_refresh{false};
 
@@ -109,6 +112,9 @@ static std::atomic_bool display_pending_refresh{false};
 int main() {
     DaisySeed hw;
     display::DisplayDriver display;
+
+    // I2C handle for the digipots
+    daisy::I2CHandle i2c_handle;
 
     hw.Init();
     hw.StartLog(DEBUG);
@@ -164,14 +170,16 @@ int main() {
     while (true) {
         // Process input data if new data is available
         if (input.pending_refresh.exchange(false, std::memory_order_acquire)) {
-            // TODO: use inputs
-            process_inputs(input.read_inputs());
+            process_inputs(i2c_handle, input.read_inputs());
         }
 
         // Update UI and refresh display
         if (display_pending_refresh.exchange(false, std::memory_order_acquire)) {
             // TODO: manage display stuff...
-            ui_handle.Process();
+            // ui_handle.Process();
+            
+            display.Fill(true);
+            display.Update();
         }
 
         __WFE(); // low powah
@@ -198,6 +206,8 @@ bad_init:
  *  The DAC uses the TIM6 timer, which doesn't clash with the other timers we use.
  */
 void KhaosOutput::init_peripherals() {
+    static std::array<std::array<uint16_t, OUTPUT_BUFFER_SIZE>, 2> output_buf;
+
     // DAC configuration
     DacHandle::Config dac_config;
     dac_config.chn = DacHandle::Channel::BOTH;
@@ -275,7 +285,7 @@ void init_timers() {
  * 
  *  Called ONLY from the main-loop context (input timer -> pending_refresh).
  */
-static void process_inputs(const io::RawInputData& in) {
+void process_inputs(I2CHandle i2c_handle, const io::RawInputData& in) {
     // Last applied encoder values to derive per-frame deltas of the cumulative increments
     static std::array<int32_t, 4> last_inc = {0,0,0,0};
 
@@ -285,18 +295,21 @@ static void process_inputs(const io::RawInputData& in) {
 
     auto& model_data = model_data_writer.data();
 
-    /* ---- 1. Encoder deltas -> parameter bases ---- */
-    float da = static_cast<float>(in.encoder_increments[0] - last_inc[0]) / io::ROTARY_ENCODER_RANGE_TICKS;
-    float db = static_cast<float>(in.encoder_increments[1] - last_inc[1]) / io::ROTARY_ENCODER_RANGE_TICKS;
+    constexpr size_t ENC_P1 = static_cast<size_t>(io::InputId::Parameter1);
+    constexpr size_t ENC_P2 = static_cast<size_t>(io::InputId::Parameter2);
 
-    last_inc[0] = in.encoder_increments[0];
-    last_inc[1] = in.encoder_increments[1];
+    /* ---- 1. Encoder deltas -> parameter bases ---- */
+    float da = static_cast<float>(in.encoder_increments[ENC_P1] - last_inc[ENC_P1]) / io::ROTARY_ENCODER_RANGE_TICKS;
+    float db = static_cast<float>(in.encoder_increments[ENC_P2] - last_inc[ENC_P2]) / io::ROTARY_ENCODER_RANGE_TICKS;
+
+    last_inc[ENC_P1] = in.encoder_increments[ENC_P1];
+    last_inc[ENC_P2] = in.encoder_increments[ENC_P2];
 
     /* ---- 2. Normalized CVs [0, 1] ---- */
-    float cv0 = static_cast<float>(in.cvs[0]) / std::numeric_limits<uint16_t>::max();
-    float cv1 = static_cast<float>(in.cvs[1]) / std::numeric_limits<uint16_t>::max();
-    model_data.cv[0] = cv0;
-    model_data.cv[1] = cv1;
+    float cv0 = static_cast<float>(in.cvs[ENC_P1]) / std::numeric_limits<uint16_t>::max();
+    float cv1 = static_cast<float>(in.cvs[ENC_P2]) / std::numeric_limits<uint16_t>::max();
+    model_data.cv[ENC_P1] = cv0;
+    model_data.cv[ENC_P2] = cv1;
 
     /* ---- 3. Build the snapshot with EFFECTIVE values (base + CV) ---- */
     // TODO: get these from the UI
@@ -306,8 +319,11 @@ static void process_inputs(const io::RawInputData& in) {
     switch (model_data.selected_model_type) {
         case ModelType::Analog1: {
             auto& p = model_data.analog1;
-            p.user_a = std::clamp(p.user_a + da, 0.0f, 1.0f);
-            p.user_b = std::clamp(p.user_b + db, 0.0f, 1.0f);
+            
+            // automatic clamp (see MappedFloatValue)
+            p.user_a = p.user_a + da;
+            p.user_b = p.user_b + db;
+
             // Effective value = encoder base + CV contribution, clamped
             model_data.analog1.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
             model_data.analog1.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
@@ -318,8 +334,11 @@ static void process_inputs(const io::RawInputData& in) {
         }
         case ModelType::Analog2: {
             auto& p = model_data.analog2;
-            p.user_a = std::clamp(p.user_a + da, 0.0f, 1.0f);
-            p.user_b = std::clamp(p.user_b + db, 0.0f, 1.0f);
+            
+            // automatic clamp (see MappedFloatValue)
+            p.user_a = p.user_a + da;
+            p.user_b = p.user_b + db;
+
             model_data.analog2.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
             model_data.analog2.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
             io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper2, model_data.analog2.user_a);
@@ -330,8 +349,10 @@ static void process_inputs(const io::RawInputData& in) {
             switch (model_data.selected_digital_model) {
                 case DigitalModelId::Rossler: {
                     auto& p = model_data.rossler;
-                    p.user_a = std::clamp(p.user_a + da, ROSSLER_A_MIN, ROSSLER_A_MAX);
-                    p.user_b = std::clamp(p.user_b + db, ROSSLER_B_MIN, ROSSLER_B_MAX);
+
+                    // automatic clamp (see MappedFloatValue)
+                    p.user_a = p.user_a + da;
+                    p.user_b = p.user_b + db;
 
                     model_data.rossler.user_a = std::clamp(
                         p.user_a + CV_DEPTH * cv0 * (ROSSLER_A_MAX - ROSSLER_A_MIN),
@@ -346,19 +367,26 @@ static void process_inputs(const io::RawInputData& in) {
                     );
                     break;
                 }
+
                 case DigitalModelId::Halvorsen: {
                     auto& p = model_data.halvorsen;
-                    p.user_a = std::clamp(p.user_a + da, HALVORSEN_A_MIN, HALVORSEN_A_MAX);
+                    
+                    // automatic clamp (see MappedFloatValue)
+                    p.user_a = p.user_a + da;
 
                     model_data.halvorsen.user_a = std::clamp(
                         p.user_a + CV_DEPTH * cv0 * (HALVORSEN_A_MAX - HALVORSEN_A_MIN), HALVORSEN_A_MIN, HALVORSEN_A_MAX
                     );
                     break;
                 }
+
+                // TODO: add possibility to change parameter C
                 case DigitalModelId::Sprott: {
                     auto& p = model_data.sprott;
-                    p.user_a = std::clamp(p.user_a + da, SPROTT_A_MIN, SPROTT_A_MAX);
-                    p.user_b = std::clamp(p.user_b + db, SPROTT_B_MIN, SPROTT_B_MAX);
+
+                    // automatic clamp (see MappedFloatValue)
+                    p.user_a = p.user_a + da;
+                    p.user_b = p.user_b + db;
 
                     model_data.sprott.user_a = std::clamp(
                         p.user_a + CV_DEPTH * cv0 * (SPROTT_A_MAX - SPROTT_A_MIN),
@@ -397,6 +425,9 @@ static inline uint16_t remap_to_u12(float v, float scale) {
 }
 
 void output_dma_callback(uint16_t **out, size_t size) {
+    constexpr size_t SAMPLE_DECIMATION = 128;
+    static uint32_t sample_num = 0;
+
     static ChaosOsc<math::Rossler> rossler(
         math::Rossler{}, math::vec3f{1.0f, 1.0f, 1.0f},
         static_cast<float>(OUTPUT_SAMPLE_RATE), 1.0f);
@@ -460,6 +491,12 @@ void output_dma_callback(uint16_t **out, size_t size) {
                 state = math::vec3f{}; 
                 break;
             }
+        }
+
+        // TODO: allow user to read .z()
+
+        if (sample_num++ % SAMPLE_DECIMATION == 0) {
+            sample_ring.push({state.x(), state.y()});
         }
 
         out[0][i] = remap_to_u12(state.x(), cur_scale);
