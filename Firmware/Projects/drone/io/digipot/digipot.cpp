@@ -2,6 +2,7 @@
 
 namespace digipot {
     using namespace daisy;
+
     uint8_t get_TCON_address(Wiper wiper) {
         switch (wiper)
         {

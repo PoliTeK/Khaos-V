@@ -19,8 +19,4 @@ namespace khaos::io {
         return i2c.Init(i2c_config);
     }
 
-    inline I2CHandle::Result set_potentiometer(I2CHandle& i2c, digipot::Wiper wiper, uint16_t value) {
-        return digipot::set_value(i2c, I2C_DIGIPOT_ADDRESS, wiper, value, I2C_TIMEOUT_MS);
-    }
-    
 }

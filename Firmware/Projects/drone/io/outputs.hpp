@@ -25,5 +25,8 @@ namespace khaos::io {
     //
 
     daisy::I2CHandle::Result init_i2c(daisy::I2CHandle &i2c);
-    daisy::I2CHandle::Result set_potentiometer(daisy::I2CHandle& i2c, digipot::Wiper wiper, uint16_t value);
+
+    inline daisy::I2CHandle::Result set_potentiometer(daisy::I2CHandle& i2c, digipot::Wiper wiper, uint16_t value) {
+        return digipot::set_value(i2c, I2C_DIGIPOT_ADDRESS, wiper, value, I2C_TIMEOUT_MS);
+    }
 }
