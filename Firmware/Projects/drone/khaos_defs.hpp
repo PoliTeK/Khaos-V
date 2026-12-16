@@ -75,10 +75,9 @@ namespace khaos {
         // TODO: normalized cv values [0, 1]
         std::array<float, 2> cv;
 
-        // TODO: implement
+        // TODO: implement reset()
         void reset();
             // reset to default values or to a preset
-        // void update_params();
     };
 
 }

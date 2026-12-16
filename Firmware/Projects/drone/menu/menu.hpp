@@ -51,10 +51,15 @@ namespace khaos {
 
             ParametersMenu(ModelData *model_data, bool isP1);
 
+            [[nodiscard]] bool IsP1() const;
+            ModelData *GetModelData();
+
             // Sets the parameters dinamically based on the model chosen
             void OnShow() override;
 
             bool OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) override;
+
+            bool OnEncoderTurned(uint16_t encoder_id, int16_t turns, uint16_t steps_per_revolution) override;
 
             /// Draws the menu.
             void Draw(const daisy::UiCanvasDescriptor& canvas) override;

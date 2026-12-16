@@ -2,6 +2,8 @@
 #include "../io/inputs.hpp"
 #include "menu.hpp"
 
+#include "cstring"
+
 using namespace daisy;
 using namespace khaos;
 
@@ -134,96 +136,128 @@ bool ModelListMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_curren
     return true;
 }
 
-//
+
+void param_select(void *context);
+
 ParametersMenu::ParametersMenu(ModelData *model_data, bool isP1)
     : model_data(model_data), isP1(isP1) {
     // TODO: Define value_items array
+}
 
-    /*
+void param_select(void *context) {
+    auto &menu= *static_cast<ParametersMenu*>(context);
+    auto &ui = *menu.GetParentUI();
 
-    constexpr size_t ITEM_COUNT = 5;
-    std::array<AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
+    auto selected = menu.GetSelectedItemIdx();
 
-    // P1 mapping, P2 mapping: P1 -> A, P2 -> C
-    menu_items[0].text = "P1";
-    menu_items[0].type = AbstractMenu::ItemType::customItem;
-    menu_items[0].asCustomItem.itemObject = &p1;
+    if (menu.IsP1()) {
+        menu.GetModelData()->p1 = selected;
+        ui.OpenPage(parameters_menu_P2);
+    } else {
+        // TODO: optionally give an info message about this situation
+        if (menu.GetModelData()->p1 == selected)
+            return;
 
-    menu_items[1].text = "P2";
-    menu_items[1].type = AbstractMenu::ItemType::customItem;
-    menu_items[1].asCustomItem.itemObject = &p2;
+        menu.GetModelData()->p2 = selected;
+    }
 
-    menu_items[ITEM_COUNT-1].text = "Confirm";
-    menu_items[ITEM_COUNT-1].type = AbstractMenu::ItemType::closeMenuItem;
-    */
+    ui.ClosePage(menu);
+}
+
+bool ParametersMenu::IsP1() const {
+    return isP1;
+}
+
+ModelData *ParametersMenu::GetModelData() {
+    return model_data;
 }
 
 void ParametersMenu::OnShow() {
+    // Initialize with the maximum number of parameters
+    // Rember that PARAM_ITEM_COUNT (set in param_ranges.hpp)
+    // sets the maximum value!
+    menu_items[0].text = "a";
+    menu_items[1].text = "b";
+    menu_items[2].text = "c";
+
+    if (isP1) {
+        auto p1 = model_data->p1;
+        menu_items[p1].text = "-";
+    }
+
+    for (auto & menu_item : menu_items) {
+        menu_item.type = AbstractMenu::ItemType::callbackFunctionItem;
+        menu_item.asCallbackFunctionItem.callbackFunction = param_select;
+        menu_item.asCallbackFunctionItem.context = this;
+    }
+
+    size_t actual_size;
+
     // TODO: move value_items array inside ModelData
     switch (model_data->selected_digital_model) {
-    case DigitalModelId::Rossler: {
-        menu_items[0].text = "a";
-        menu_items[0].type = AbstractMenu::ItemType::valueItem;
-        menu_items[0].asMappedValueItem.valueToModify = &model_data->rossler.user_a;
-
-        menu_items[1].text = "b";
-        menu_items[1].type = AbstractMenu::ItemType::valueItem;
-        menu_items[1].asMappedValueItem.valueToModify = &model_data->rossler.user_b;
-
-        menu_items[2].text = "c";
-        menu_items[2].type = AbstractMenu::ItemType::valueItem;
-        menu_items[2].asMappedValueItem.valueToModify = &model_data->rossler.user_c;
-
-        Init(menu_items.data(), 3, Orientation::upDownSelectLeftRightModify, false);
-        break;
+        case DigitalModelId::Rossler: {
+            actual_size = 3;
+            break;
+        }
+        case DigitalModelId::Halvorsen: {
+            actual_size = 1;
+            break;
+        }
+        case DigitalModelId::Sprott: {
+            actual_size = 2;
+            break;
+        }
+        default: {
+            actual_size = 0;
+            break;
+        }
     }
-    case DigitalModelId::Halvorsen: {
-        menu_items[0].text = "a";
-        menu_items[0].type = AbstractMenu::ItemType::valueItem;
-        menu_items[0].asMappedValueItem.valueToModify = &model_data->halvorsen.user_a;
 
-        Init(menu_items.data(), 1, Orientation::upDownSelectLeftRightModify, false);
-        break;
-    }
-    case DigitalModelId::Sprott: {
-        menu_items[0].text = "a";
-        menu_items[0].type = AbstractMenu::ItemType::valueItem;
-        menu_items[0].asMappedValueItem.valueToModify = &model_data->sprott.user_a;
-
-        menu_items[1].text = "b";
-        menu_items[1].type = AbstractMenu::ItemType::valueItem;
-        menu_items[1].asMappedValueItem.valueToModify = &model_data->sprott.user_b;
-
-        Init(menu_items.data(), 2, Orientation::upDownSelectLeftRightModify, false);
-        break;
-    }
-    default: {
-        break;
-    }
-    }
+    Init(menu_items.data(), actual_size,
+            Orientation::upDownSelectLeftRightModify, true);
 }
 
 bool ParametersMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
     // TODO: implement back/confirm
-    // TODO: implement the deletion of the chosen parameter for P1 in P2
-    if (encoder_id == io::ModelSelection) {
-        if (is_currently_active) {
-            auto selected_idx = GetSelectedItemIdx();
+    return false;
+}
 
-            // Assigns the parameter to encoders P1 or P2
-            // TODO: true assign of the encoders
-            // (For now, it only changes a data structure in model_data)
-            if (isP1) {
-                model_data->p1 = selected_idx;
-                GetParentUI()->OpenPage(parameters_menu_P2);
-            } else {
-                model_data->p2 = selected_idx;
+param_t *select_value(ModelData *data, uint8_t index) {
+    switch (data->selected_digital_model) {
+        case khaos::DigitalModelId::Rossler: {
+            switch (index) {
+                case 0: return &data->rossler.user_a;
+                case 1: return &data->rossler.user_b;
+                case 2: return &data->rossler.user_c;
+                default: return &data->rossler.user_a;
+            }
+        }
+
+        case khaos::DigitalModelId::Halvorsen:
+            return &data->halvorsen.user_a;
+
+        case khaos::DigitalModelId::Sprott:
+            switch (index) {
+                case 0: return &data->sprott.user_a;
+                case 1: return &data->sprott.user_b;
+                default: return &data->sprott.user_a;
             }
 
-            Close();
-        }
+        default: return &data->rossler.user_a;
     }
-    return true;
+}
+
+bool ParametersMenu::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t stepsPerRevolution) {
+    if (encoderID == io::Parameter1) {
+        auto param = select_value(model_data, model_data->p1);
+        param->Step(turns, true);
+        return true;
+    } else if (encoderID == io::Parameter2) {
+        auto param = select_value(model_data, model_data->p2);
+        param->Step(turns, true);
+        return true;
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------------
