@@ -193,12 +193,9 @@ int main() {
 
         // Update UI and refresh display
         if (display_pending_refresh.exchange(false, std::memory_order_acquire)) {
-            // ui_handle.Process();
+            ui_handle.Process();
             
             hw.PrintLine("Refresh! :3");
-
-            display.Fill(true);
-            display.Update();
         }
     }
 
