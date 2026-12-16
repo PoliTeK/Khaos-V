@@ -29,7 +29,6 @@
 
 #include "menu/menu.hpp"
 
-#include "sync/OverwriteRing.hpp"
 #include "sync/TriBuf.hpp"
 
 #include "param_ranges.hpp"
@@ -102,10 +101,7 @@ static TriBuf<ModelData> model_data_sync;
 static TriBuf<ModelData>::Writer model_data_writer; // owner: main loop
 static TriBuf<ModelData>::Reader model_data_reader; // owner: output_dma_callback (DAC callback)
 
-constexpr size_t GRAPH_SAMPLE_COUNT = 16;
-constexpr size_t SAMPLE_RING_SIZE = GRAPH_SAMPLE_COUNT * 2;
-
-static OverwriteRing<math::vec2f, SAMPLE_RING_SIZE> sample_ring;
+static sample_ring_t sample_ring;
 
 static std::atomic_bool display_pending_refresh{false};
 
@@ -169,7 +165,7 @@ int main() {
 
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
-    if (khaos::init_ui(ui_handle, ui_event_queue, model_data_writer.data())) {
+    if (khaos::init_ui(ui_handle, ui_event_queue, model_data_writer.data(), sample_ring)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);
@@ -450,7 +446,9 @@ static inline uint16_t remap_to_u12(float v, float scale) {
 }
 
 void output_dma_callback(uint16_t **out, size_t size) {
-    constexpr size_t SAMPLE_DECIMATION = 128;
+    constexpr size_t UI_SAMPLES_PER_SECOND = 10;
+    constexpr size_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / UI_SAMPLES_PER_SECOND;
+
     static uint32_t sample_num = 0;
 
     static ChaosOsc<math::Rossler> rossler(
@@ -519,13 +517,17 @@ void output_dma_callback(uint16_t **out, size_t size) {
         }
 
         // TODO: allow user to read .z()
+        // TODO: remap parameters to both CV and display resulutions
+        uint16_t x, y;
+        x = remap_to_u12(state.x(), cur_scale);
+        y = remap_to_u12(state.y(), cur_scale);
+
+        out[0][i] = x;
+        out[1][i] = y;
 
         if (sample_num++ % SAMPLE_DECIMATION == 0) {
-            sample_ring.push({state.x(), state.y()});
+            sample_ring.push({ x >> 4, y >> 4 });
         }
-
-        out[0][i] = remap_to_u12(state.x(), cur_scale);
-        out[1][i] = remap_to_u12(state.y(), cur_scale);
     }
 }
 

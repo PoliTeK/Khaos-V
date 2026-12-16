@@ -13,7 +13,8 @@ namespace khaos {
     constexpr size_t ITEM_COUNT = 3;
 
     /// Initializes the UI and provides it with a reference to the model parameters.
-    bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, ModelData& data);
+    bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, ModelData& data,
+                 const sample_ring_t& sample_ring);
 
     class ModelListMenu : public daisy::AbstractMenu {
         private:
@@ -90,6 +91,7 @@ namespace khaos {
          *  shared with other components.
          */
         ModelData *model_data;
+        const sample_ring_t *sample_ring;
 
         enum class MenuState : uint8_t {
             NoMenu, // display chaotic model
@@ -100,7 +102,7 @@ namespace khaos {
         friend decltype(init_ui) init_ui;
 
     public:
-        GraphPage(ModelData*);
+        GraphPage(ModelData*, const sample_ring_t*);
 
         MenuState get_menu_state();
 

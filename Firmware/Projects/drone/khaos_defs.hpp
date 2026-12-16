@@ -5,8 +5,12 @@
 
 #include "math/vecmath.hpp"
 #include "param_ranges.hpp"
+#include "sync/OverwriteRing.hpp"
 
 namespace khaos {
+    constexpr size_t GRAPH_SAMPLE_COUNT = 16;
+    constexpr size_t SAMPLE_RING_SIZE = GRAPH_SAMPLE_COUNT * 2;
+
     enum class DigitalModelId : uint8_t {
         Rossler = 0,
         Halvorsen,
@@ -24,13 +28,14 @@ namespace khaos {
     using param_t = daisy::MappedFloatValue;
     constexpr param_t::Mapping linear = param_t::Mapping::lin;
 
+    using sample_ring_t = OverwriteRing<math::vec<2, uint8_t>, SAMPLE_RING_SIZE>;
+
     /// Shared data between UI and sample calculation
     /// Parameter values set by the user + normalized input CVs
     struct ModelData {
-
         ModelType selected_model_type;
 
-        //Indexes of the parameters in the order decided by the structs below:
+        // Indexes of the parameters in the order decided by the structs below:
         uint8_t p1, p2;
 
         /**

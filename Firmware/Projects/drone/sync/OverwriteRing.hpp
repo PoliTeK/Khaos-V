@@ -1,3 +1,5 @@
+#pragma once
+
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -10,6 +12,7 @@ class OverwriteRing {
 private:
     std::array<T, N> buf_{};
     std::atomic<uint32_t> head_{0};
+
 public:
     // ISR side: wait-free, no checks
     void push(const T& v) {
@@ -24,22 +27,28 @@ public:
         for (int attempt = 0; attempt < 3; ++attempt) {
             uint32_t h1    = head_.load(std::memory_order_acquire);
             uint32_t start = h1 - count;      // unsigned wrap is fine; buffer starts zeroed
+
             for (uint32_t i = 0; i < count; ++i)
                 out[i] = buf_[(start + i) & (N - 1)];
+
             std::atomic_thread_fence(std::memory_order_acquire);
             uint32_t h2 = head_.load(std::memory_order_acquire);
+
             if (h2 - start <= N) return true; // oldest copied slot was never overwritten
         }
         return false;
     }
 
-    void snapshot_locked(float* out, uint32_t count) {
+    void snapshot_locked(T* out, uint32_t count) const {
         uint32_t primask = __get_PRIMASK();
         __disable_irq();
+
         uint32_t start = head_ - count;
+
         for (uint32_t i = 0; i < count; ++i) {
             out[i] = buf_[(start + i) & (N - 1)];
         }
+
         __set_PRIMASK(primask);
     }
 };

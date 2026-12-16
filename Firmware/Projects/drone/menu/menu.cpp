@@ -8,19 +8,23 @@ using namespace khaos;
 // TODO: Initialize with proper display driver
 static UiCanvasDescriptor canvas_descriptor{};
 
-static GraphPage graph_page{nullptr};
+static GraphPage graph_page{nullptr, nullptr};
 static ModelListMenu model_list_menu{nullptr};
 static ParametersMenu parameters_menu_P1{nullptr, true};
 static ParametersMenu parameters_menu_P2{nullptr, false};
 
-bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data) {
+bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data,
+                    const sample_ring_t &sample_ring) {
     // ensure this wasn't initialized already
     if (graph_page.model_data != nullptr) {
         return false;
     }
 
     graph_page.model_data = &data;
+    graph_page.sample_ring = &sample_ring;
+
     model_list_menu.model_data = &data;
+
     parameters_menu_P1.model_data = &data;
     parameters_menu_P2.model_data = &data;
 
@@ -41,7 +45,10 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data) {
     return true;
 }
 
-GraphPage::GraphPage(ModelData *data_ref) : model_data(data_ref) {}
+GraphPage::GraphPage(ModelData *data_ref, const sample_ring_t *sample_ring)
+    : model_data(data_ref)
+    , sample_ring(sample_ring)
+ {}
 
 GraphPage::MenuState GraphPage::get_menu_state() { return menu_state; }
 
@@ -152,7 +159,6 @@ ParametersMenu::ParametersMenu(ModelData *model_data, bool isP1)
 }
 
 void ParametersMenu::OnShow() {
-
     // TODO: move value_items array inside ModelData
     switch (model_data->selected_digital_model) {
     case DigitalModelId::Rossler: {
@@ -220,7 +226,7 @@ bool ParametersMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_curre
     return true;
 }
 
-// ----------------------------------------------------------------------
+// ---------------------------------------------------------------------
 // DRAWING
 // ---------------------------------------------------------------------
 
@@ -232,9 +238,18 @@ OptionsMenu::OptionsMenu() {
 }
 
 void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
-    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
-    driver->SetCursor(16, 32);
-    driver->WriteString("Graph going...", Font_6x8, true);
+    auto& driver = *static_cast<display::DisplayDriver *>(canvas.handle_);
+
+    std::array<math::vec<2, uint8_t>, GRAPH_SAMPLE_COUNT> points;
+    sample_ring->snapshot_locked(points.data(), points.size());
+
+    // TODO: remap to a small window so that there is space left for the text
+    for (size_t i = 0; i < points.size() - 1; i++) {
+        driver.DrawLine(points[i].x(), points[i].y(), points[i+1].x(), points[i+1].y(), true);
+    }
+
+    driver.SetCursor(16, 32);
+    driver.WriteString("Graph going...", Font_6x8, true);
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
