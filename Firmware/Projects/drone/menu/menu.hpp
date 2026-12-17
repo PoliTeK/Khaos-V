@@ -4,6 +4,7 @@
 
 #include <daisy.h>
 #include "../khaos_defs.hpp"
+#include "../display/display.hpp" 
 
 namespace khaos {
     // constexpr uint32_t MODEL_LIST_POPUP_DURATION_MS = 5000;
@@ -14,7 +15,8 @@ namespace khaos {
 
     /// Initializes the UI and provides it with a reference to the model parameters.
     bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, ModelData& data,
-                 const sample_ring_t& sample_ring);
+                 const sample_ring_t& sample_ring,
+                display::DisplayDriver& display);
 
     class ModelListMenu : public daisy::AbstractMenu {
         private:
@@ -43,6 +45,10 @@ namespace khaos {
 
             // true if P1, false if P2
             bool isP1;
+
+            /// Number of menu items actually active in OnShow() (1, 2 or 3),
+            /// NOT the array capacity PARAM_ITEM_COUNT. Used by Draw().
+            uint8_t active_items = 0;
 
             friend decltype(init_ui) init_ui;
 

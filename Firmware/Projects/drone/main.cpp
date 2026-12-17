@@ -50,10 +50,6 @@ constexpr uint32_t OUTPUT_SAMPLE_RATE = 100; // per second
 
 // NOTE: the audio callback is called roughly OUTPUT_SAMPLE_RATE/OUTBUT_BUFFER_SIZE times per second,
 // meaning that if this value is too small there will be a noticeable latency from inputs to outputs.
-
-/// Refresh rate of the screen.
-constexpr uint32_t DISPLAY_REFRESH_RATE = 15; // per second
-
 /* --- Definitions ------------------------------------------------------------------------------ */
 
 /**
@@ -165,7 +161,8 @@ int main() {
 
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
-    if (khaos::init_ui(ui_handle, ui_event_queue, model_data_writer.data(), sample_ring)) {
+    if (khaos::init_ui(ui_handle, ui_event_queue,
+         model_data_writer.data(), sample_ring, display)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);
@@ -297,7 +294,7 @@ void init_timers() {
  *  - Encoders 0/1 set the USER BASE of the active model parameters;
  *  - CVs 0/1 add a modulation on top of the base (base + CV contribution);
  *  - The resulting EFFECTIVE values are published through the TriBuf snapshot
- *    and, for analog models, written to the digipots via I2C.
+ *    and consumed by the DAC callback or by the digipots via I2C.
  * 
  *  Called ONLY from the main-loop context (input timer -> pending_refresh).
  */
@@ -314,12 +311,16 @@ void process_inputs(const io::RawInputData& in) {
     constexpr auto ENC_P1 = static_cast<size_t>(io::InputId::Parameter1);
     constexpr auto ENC_P2 = static_cast<size_t>(io::InputId::Parameter2);
 
-    /* ---- 1. Encoder deltas -> parameter bases ---- */
-    float da = static_cast<float>(in.encoder_increments[ENC_P1] - last_inc[ENC_P1]) / io::ROTARY_ENCODER_RANGE_TICKS;
-    float db = static_cast<float>(in.encoder_increments[ENC_P2] - last_inc[ENC_P2]) / io::ROTARY_ENCODER_RANGE_TICKS;
+    /* ---- 1. Encoder deltas (raw ticks + fractional turns)---- */
+    int32_t ticks_p1 = in.encoder_increments[ENC_P1]- last_inc[ENC_P1];
+    int32_t ticks_p2 = in.encoder_increments[ENC_P2]- last_inc[ENC_P2];
 
     last_inc[ENC_P1] = in.encoder_increments[ENC_P1];
     last_inc[ENC_P2] = in.encoder_increments[ENC_P2];
+
+    // Fractional turns, for the analog wipers [0,1]
+    float da = static_cast<float>(ticks_p1)/io::ROTARY_ENCODER_RANGE_TICKS;
+    float db = static_cast<float>(ticks_p2)/io::ROTARY_ENCODER_RANGE_TICKS;
 
     /* ---- 2. Normalized CVs [0, 1] ---- */
     float cv0 = static_cast<float>(in.cvs[ENC_P1]) / std::numeric_limits<uint16_t>::max();
@@ -334,79 +335,79 @@ void process_inputs(const io::RawInputData& in) {
 
     switch (model_data.selected_model_type) {
         case ModelType::Analog1: {
-            auto& p = model_data.analog1;
+            auto& p = model_data.analog1; // p IS model_data.analog1
             
-            // automatic clamp (see MappedFloatValue)
-            p.user_a = p.user_a + da;
-            p.user_b = p.user_b + db;
+            // Base: modified only by the encoder
+            p.base_a = std::clamp(p.base_a + da, 0.0f, 1.0f);
+            p.base_b = std::clamp(p.base_b + db, 0.0f, 1.0f);
 
             // Effective value = encoder base + CV contribution, clamped
-            model_data.analog1.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
-            model_data.analog1.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
+            p.user_a = std::clamp(p.base_a + CV_DEPTH * cv0, 0.0f, 1.0f);
+            p.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
+
             break;
         }
         case ModelType::Analog2: {
             auto& p = model_data.analog2;
-            
-            // automatic clamp (see MappedFloatValue)
-            p.user_a = p.user_a + da;
-            p.user_b = p.user_b + db;
 
-            model_data.analog2.user_a = std::clamp(p.user_a + CV_DEPTH * cv0, 0.0f, 1.0f);
-            model_data.analog2.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
+            // Base: modified only by the encoder
+            p.base_a = std::clamp(p.base_a + da, 0.0f, 1.0f);
+            p.base_b = std::clamp(p.base_b + db, 0.0f, 1.0f);
+
+            // Effective value = encoder base + CV contribution, clamped
+            p.user_a = std::clamp(p.base_a + CV_DEPTH * cv0, 0.0f, 1.0f);
+            p.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
+            
             break;
         }
         case ModelType::Digital:{
+            // The encoder base lives inside the param_t (MappedFloatValue):
+            // Step() applies the delta AND clamps to the range by itself.
+            // p1/p2 remap encoder -> parameter as chosen in the ParametersMenu
+            
             switch (model_data.selected_digital_model) {
                 case DigitalModelId::Rossler: {
                     auto& p = model_data.rossler;
 
-                    // automatic clamp (see MappedFloatValue)
-                    p.user_a = p.user_a + da;
-                    p.user_b = p.user_b + db;
-
-                    model_data.rossler.user_a = std::clamp(
-                        p.user_a + CV_DEPTH * cv0 * (ROSSLER_A_MAX - ROSSLER_A_MIN),
+                    p.eff_a = std::clamp(
+                        p.user_a.Get() + CV_DEPTH * cv0 * (ROSSLER_A_MAX - ROSSLER_A_MIN),
                         ROSSLER_A_MIN, ROSSLER_A_MAX
                     );
-                    model_data.rossler.user_b = std::clamp(
-                        p.user_b + CV_DEPTH * cv1 * (ROSSLER_B_MAX - ROSSLER_B_MIN),
+                    p.eff_b = std::clamp(
+                        p.user_b.Get() + CV_DEPTH * cv1 * (ROSSLER_B_MAX - ROSSLER_B_MIN),
                         ROSSLER_B_MIN, ROSSLER_B_MAX
                     );
-                    model_data.rossler.user_c = std::clamp(
+                    p.eff_c = std::clamp(
                         p.user_c.Get(), ROSSLER_C_MIN, ROSSLER_C_MAX
                     );
+                    // .Get() because a MappedFloatValue not a float itself
                     break;
                 }
 
                 case DigitalModelId::Halvorsen: {
                     auto& p = model_data.halvorsen;
                     
-                    // automatic clamp (see MappedFloatValue)
-                    p.user_a = p.user_a + da;
-
-                    model_data.halvorsen.user_a = std::clamp(
-                        p.user_a + CV_DEPTH * cv0 * (HALVORSEN_A_MAX - HALVORSEN_A_MIN), HALVORSEN_A_MIN, HALVORSEN_A_MAX
+                    p.eff_a = std::clamp(
+                        p.user_a.Get() + CV_DEPTH * cv0 * (HALVORSEN_A_MAX - HALVORSEN_A_MIN),
+                         HALVORSEN_A_MIN, HALVORSEN_A_MAX
                     );
+
                     break;
                 }
 
                 // TODO: add possibility to change parameter C
                 case DigitalModelId::Sprott: {
                     auto& p = model_data.sprott;
-
-                    // automatic clamp (see MappedFloatValue)
-                    p.user_a = p.user_a + da;
-                    p.user_b = p.user_b + db;
-
-                    model_data.sprott.user_a = std::clamp(
-                        p.user_a + CV_DEPTH * cv0 * (SPROTT_A_MAX - SPROTT_A_MIN),
+                    
+                    p.eff_a = std::clamp(
+                        p.user_a.Get() + CV_DEPTH * cv0 * (SPROTT_A_MAX - SPROTT_A_MIN),
                         SPROTT_A_MIN, SPROTT_A_MAX
                     );
-                    model_data.sprott.user_b = std::clamp(
-                        p.user_b + CV_DEPTH * cv1 * (SPROTT_B_MAX - SPROTT_B_MIN),
+                    p.eff_b = std::clamp(
+                        p.user_b.Get() + CV_DEPTH * cv1 * (SPROTT_B_MAX - SPROTT_B_MIN),
                         SPROTT_B_MIN, SPROTT_B_MAX
                     );
+
                     break;
                 }
                 default: break;
@@ -426,6 +427,7 @@ void write_outputs(I2CHandle& i2c_handle) {
     io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper2, model_data.analog2.user_a);
     io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper3, model_data.analog2.user_b);
 }
+
 
 /* --- Callbacks -------------------------------------------------------------------------------- */
 
