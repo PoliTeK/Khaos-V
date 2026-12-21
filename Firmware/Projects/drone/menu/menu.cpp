@@ -70,14 +70,17 @@ GraphPage::GraphPage(ModelData *data_ref, const sample_ring_t *sample_ring)
 
 GraphPage::MenuState GraphPage::get_menu_state() { return menu_state; }
 
-bool GraphPage::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
-    if (encoder_id == io::ModelSelection && is_currently_active) {
+bool GraphPage::OnMenuEncoderActivityChanged(bool is_currently_active) {
+    if (is_currently_active) {
         menu_state = MenuState::ShowingModelList;
         GetParentUI()->OpenPage(model_list_menu);
         return true;
     }
+    return false;
+}
 
-    return true;
+bool GraphPage::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
+    return false;
 }
 
 void GraphPage::OnFocusGained() { menu_state = MenuState::NoMenu; }

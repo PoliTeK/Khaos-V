@@ -119,6 +119,7 @@ namespace khaos {
 
         void OnFocusGained() override;
 
+        bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
         bool OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) override;
 
         void Draw(const daisy::UiCanvasDescriptor& canvas) override;
