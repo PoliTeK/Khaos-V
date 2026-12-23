@@ -1,6 +1,8 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include "hid/disp/graphics_common.h" // daisy::Rectangle, daisy::Alignment
+#include "st7789/font.h"
 #include "st7789/geometry.h"
 #include "st7789/palette.h"
 
@@ -73,6 +75,58 @@ class IndexedCanvas
      *  h <= 0. */
     void FillRect(int16_t x, int16_t y, int16_t w, int16_t h, ColorIndex c);
 
+    // Text. Positions are the top-left corner of the first character. The
+    // versions without a background colour leave the pixels between the
+    // strokes as they are; the versions with one fill them, so new text can
+    // replace old text of the same length without clearing it first.
+
+    /** Draws one character.
+     *  @return Its width in pixels, to add to x for the next one. */
+    int16_t DrawChar(int16_t x, int16_t y, char ch, const Font& font, ColorIndex fg);
+    int16_t DrawChar(int16_t     x,
+                     int16_t     y,
+                     char        ch,
+                     const Font& font,
+                     ColorIndex  fg,
+                     ColorIndex  bg);
+
+    /** Draws a line of text. It does not wrap: what passes the edge of the
+     *  canvas is cut off.
+     *  @return The width of the whole text in pixels, cut off or not. */
+    int16_t DrawString(int16_t     x,
+                       int16_t     y,
+                       const char* str,
+                       const Font& font,
+                       ColorIndex  fg);
+    int16_t DrawString(int16_t     x,
+                       int16_t     y,
+                       const char* str,
+                       const Font& font,
+                       ColorIndex  fg,
+                       ColorIndex  bg);
+
+    /** Draws a line of text positioned in a rectangle, for example centred
+     *  in a button. Same positions as libDaisy's WriteStringAligned(). Text
+     *  larger than the rectangle is not cut off at its edges. With a
+     *  background colour, only the area behind the text is filled, not the
+     *  whole rectangle.
+     *  @return The area the text covers. */
+    daisy::Rectangle DrawStringAligned(const char*             str,
+                                       const Font&             font,
+                                       const daisy::Rectangle& rect,
+                                       daisy::Alignment        alignment,
+                                       ColorIndex              fg);
+    daisy::Rectangle DrawStringAligned(const char*             str,
+                                       const Font&             font,
+                                       const daisy::Rectangle& rect,
+                                       daisy::Alignment        alignment,
+                                       ColorIndex              fg,
+                                       ColorIndex              bg);
+
+    /** Width in pixels that a text would take, for layout. Its height is
+     *  font.Height(). */
+    static int16_t StringWidth(const char* str, const Font& font);
+
     int16_t Width() const { return width_; }
     int16_t Height() const { return height_; }
 
@@ -86,6 +140,21 @@ class IndexedCanvas
 
     // Clips [x0, x1) x [y0, y1) and fills it.
     void FillArea(int32_t x0, int32_t y0, int32_t x1, int32_t y1, ColorIndex c);
+
+    // bg is only used if opaque.
+    void DrawGlyph(int32_t      x,
+                   int32_t      y,
+                   const Glyph& glyph,
+                   ColorIndex   fg,
+                   ColorIndex   bg,
+                   bool         opaque);
+    int16_t DrawText(int16_t     x,
+                     int16_t     y,
+                     const char* str,
+                     const Font& font,
+                     ColorIndex  fg,
+                     ColorIndex  bg,
+                     bool        opaque);
 
     uint8_t* buffer_ = nullptr;
     size_t   stride_ = 0;

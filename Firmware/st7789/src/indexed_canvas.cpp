@@ -186,6 +186,131 @@ void IndexedCanvas<Bpp>::DrawPolyline(const Point* points, size_t n, ColorIndex 
         DrawLine(points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, c);
 }
 
+template <int Bpp>
+void IndexedCanvas<Bpp>::DrawGlyph(int32_t      x,
+                                   int32_t      y,
+                                   const Glyph& glyph,
+                                   ColorIndex   fg,
+                                   ColorIndex   bg,
+                                   bool         opaque)
+{
+    // The part of the glyph that is on the canvas; empty if it is outside.
+    const int32_t col0 = x < 0 ? -x : 0;
+    const int32_t row0 = y < 0 ? -y : 0;
+    const int32_t col1 = x + glyph.width > width_ ? width_ - x : glyph.width;
+    const int32_t row1 = y + glyph.height > height_ ? height_ - y : glyph.height;
+
+    for(int32_t row = row0; row < row1; row++)
+    {
+        const uint32_t bits = glyph.rows[row];
+        for(int32_t col = col0; col < col1; col++)
+        {
+            if(bits & (0x8000u >> col))
+                PutPixel(x + col, y + row, fg);
+            else if(opaque)
+                PutPixel(x + col, y + row, bg);
+        }
+    }
+}
+
+template <int Bpp>
+int16_t IndexedCanvas<Bpp>::DrawText(int16_t     x,
+                                     int16_t     y,
+                                     const char* str,
+                                     const Font& font,
+                                     ColorIndex  fg,
+                                     ColorIndex  bg,
+                                     bool        opaque)
+{
+    if(str == nullptr)
+        return 0;
+    int32_t pos = x;
+    for(const char* s = str; *s != '\0' && pos < width_; s++)
+    {
+        const Glyph glyph = font.GetGlyph(*s);
+        DrawGlyph(pos, y, glyph, fg, bg, opaque);
+        pos += glyph.advance;
+    }
+    return StringWidth(str, font);
+}
+
+template <int Bpp>
+int16_t IndexedCanvas<Bpp>::StringWidth(const char* str, const Font& font)
+{
+    int32_t width = 0;
+    if(str != nullptr)
+        while(*str != '\0' && width < INT16_MAX)
+            width += font.GetGlyph(*str++).advance;
+    return int16_t(width < INT16_MAX ? width : INT16_MAX);
+}
+
+template <int Bpp>
+int16_t IndexedCanvas<Bpp>::DrawChar(
+    int16_t x, int16_t y, char ch, const Font& font, ColorIndex fg)
+{
+    const Glyph glyph = font.GetGlyph(ch);
+    DrawGlyph(x, y, glyph, fg, 0, false);
+    return glyph.advance;
+}
+
+template <int Bpp>
+int16_t IndexedCanvas<Bpp>::DrawChar(
+    int16_t x, int16_t y, char ch, const Font& font, ColorIndex fg, ColorIndex bg)
+{
+    const Glyph glyph = font.GetGlyph(ch);
+    DrawGlyph(x, y, glyph, fg, bg, true);
+    return glyph.advance;
+}
+
+template <int Bpp>
+int16_t IndexedCanvas<Bpp>::DrawString(
+    int16_t x, int16_t y, const char* str, const Font& font, ColorIndex fg)
+{
+    return DrawText(x, y, str, font, fg, 0, false);
+}
+
+template <int Bpp>
+int16_t IndexedCanvas<Bpp>::DrawString(int16_t     x,
+                                       int16_t     y,
+                                       const char* str,
+                                       const Font& font,
+                                       ColorIndex  fg,
+                                       ColorIndex  bg)
+{
+    return DrawText(x, y, str, font, fg, bg, true);
+}
+
+template <int Bpp>
+daisy::Rectangle
+IndexedCanvas<Bpp>::DrawStringAligned(const char*             str,
+                                      const Font&             font,
+                                      const daisy::Rectangle& rect,
+                                      daisy::Alignment        alignment,
+                                      ColorIndex              fg)
+{
+    const daisy::Rectangle area
+        = daisy::Rectangle(StringWidth(str, font), font.Height())
+              .AlignedWithin(rect, alignment);
+    DrawText(area.GetX(), area.GetY(), str, font, fg, 0, false);
+    return area;
+}
+
+template <int Bpp>
+daisy::Rectangle
+IndexedCanvas<Bpp>::DrawStringAligned(const char*             str,
+                                      const Font&             font,
+                                      const daisy::Rectangle& rect,
+                                      daisy::Alignment        alignment,
+                                      ColorIndex              fg,
+                                      ColorIndex              bg)
+{
+    const daisy::Rectangle area
+        = daisy::Rectangle(StringWidth(str, font), font.Height())
+              .AlignedWithin(rect, alignment);
+    DrawText(area.GetX(), area.GetY(), str, font, fg, bg, true);
+    return area;
+}
+
 template class IndexedCanvas<8>;
 template class IndexedCanvas<4>;
 
