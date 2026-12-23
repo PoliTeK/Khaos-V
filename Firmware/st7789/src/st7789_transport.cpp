@@ -1,4 +1,5 @@
 #include "st7789/st7789_transport.h"
+#include "spi_clock.h"
 #include "sys/dma.h"
 #include "sys/system.h"
 #include "util/scopedirqblocker.h"
@@ -10,8 +11,37 @@ namespace st7789
 ExclusiveSpiTransport::Result
 ExclusiveSpiTransport::Init(const Config& cfg)
 {
+    using Spi = SpiHandle::Config;
+
     if(!cfg.dc.IsValid())
         return Result::ERR_NO_DC_PIN;
+
+    // The other ports have different clocks and no DMA in libDaisy.
+    if(cfg.periph != Spi::Peripheral::SPI_1 && cfg.periph != Spi::Peripheral::SPI_2
+       && cfg.periph != Spi::Peripheral::SPI_3)
+        return Result::ERR_SPI_INIT;
+
+    Spi::BaudPrescaler prescaler = Spi::BaudPrescaler::PS_2;
+    uint32_t           divider   = 2;
+    PinSpeed           pin_speed = PinSpeed::LOW; // as libDaisy sets it
+    switch(cfg.speed)
+    {
+        case SpiSpeed::SLOW:
+            prescaler = Spi::BaudPrescaler::PS_4;
+            divider   = 4;
+            break;
+        case SpiSpeed::NORMAL: break;
+        case SpiSpeed::FAST:
+            prescaler = Spi::BaudPrescaler::PS_8;
+            divider   = 8;
+            pin_speed = PinSpeed::MEDIUM;
+            break;
+        case SpiSpeed::FASTEST:
+            prescaler = Spi::BaudPrescaler::PS_4;
+            divider   = 4;
+            pin_speed = PinSpeed::HIGH;
+            break;
+    }
 
     dc_.Init(cfg.dc, GPIO::Mode::OUTPUT, GPIO::Pull::NOPULL,
              GPIO::Speed::VERY_HIGH);
@@ -31,7 +61,7 @@ ExclusiveSpiTransport::Init(const Config& cfg)
     spi_cfg.datasize         = 8;
     spi_cfg.clock_polarity   = cfg.polarity;
     spi_cfg.clock_phase      = cfg.phase;
-    spi_cfg.baud_prescaler   = cfg.prescaler;
+    spi_cfg.baud_prescaler   = prescaler;
     spi_cfg.pin_config.sclk  = cfg.sclk;
     spi_cfg.pin_config.mosi  = cfg.mosi;
     spi_cfg.pin_config.miso  = Pin(); // unused
@@ -40,8 +70,17 @@ ExclusiveSpiTransport::Init(const Config& cfg)
                                    ? SpiHandle::Config::NSS::HARD_OUTPUT
                                    : SpiHandle::Config::NSS::SOFT;
 
+    const bool fast = cfg.speed == SpiSpeed::FAST || cfg.speed == SpiSpeed::FASTEST;
+    clock_hz_       = SelectSpiSourceClock(fast) / divider;
+
     if(spi_.Init(spi_cfg) != SpiHandle::Result::OK)
         return Result::ERR_SPI_INIT;
+
+    // After spi_.Init(), which sets all its pins to the lowest speed.
+    SetPinSpeed(cfg.sclk, pin_speed);
+    SetPinSpeed(cfg.mosi, pin_speed);
+    if(cfg.cs.IsValid())
+        SetPinSpeed(cfg.cs, pin_speed);
 
     errors_        = 0;
     longest_ticks_ = 0;

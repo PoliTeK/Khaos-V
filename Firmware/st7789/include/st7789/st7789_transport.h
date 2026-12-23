@@ -51,6 +51,29 @@ class Transport
     virtual bool CanDmaFrom(const void* data) const = 0;
 };
 
+/** Speed of the SPI clock. The actual frequency depends on the processor
+ *  clock; ExclusiveSpiTransport::ClockHz() returns it.
+ *
+ *  |         | 400 MHz (default) | 480 MHz (boost) | 240x240 frame  |
+ *  | ------- | ----------------- | --------------- | -------------- |
+ *  | SLOW    | 6.25 MHz          | 6.25 MHz        | 147 ms         |
+ *  | NORMAL  | 12.5 MHz          | 12.5 MHz        | 74 ms          |
+ *  | FAST    | 20 MHz            | 24 MHz          | 46 ms, 38 ms   |
+ *  | FASTEST | 40 MHz            | 48 MHz          | 23 ms, 19 ms   |
+ *
+ *  FAST and FASTEST need short wires. Check them with the spi_speed example.
+ *
+ *  They also switch SPI1, SPI2 and SPI3 together to a clock that is 6.4 times
+ *  faster (7.7 with boost). If your project has devices on another of these
+ *  ports, they speed up as well: give them a larger baud_prescaler. */
+enum class SpiSpeed
+{
+    SLOW,
+    NORMAL,
+    FAST,
+    FASTEST,
+};
+
 /** Transport that owns its SPI peripheral: the display is the only device
  *  on the port. Defaults match Khaos-V: SPI1 on D7 (CS), D8 (SCK), D10 (MOSI). */
 class ExclusiveSpiTransport : public Transport
@@ -58,6 +81,7 @@ class ExclusiveSpiTransport : public Transport
   public:
     struct Config
     {
+        /** SPI_1, SPI_2 or SPI_3. */
         daisy::SpiHandle::Config::Peripheral periph
             = daisy::SpiHandle::Config::Peripheral::SPI_1;
 
@@ -67,10 +91,7 @@ class ExclusiveSpiTransport : public Transport
         daisy::Pin dc;                                  /**< required */
         daisy::Pin reset;                               /**< Pin() if tied high */
 
-        /** SPI kernel clock is 25 MHz with libDaisy defaults, so PS_2 gives
-         *  12.5 MHz SCK, the fastest available without changing clocks. */
-        daisy::SpiHandle::Config::BaudPrescaler prescaler
-            = daisy::SpiHandle::Config::BaudPrescaler::PS_2;
+        SpiSpeed speed = SpiSpeed::NORMAL;
 
         /** SPI mode 3 (CPOL 1, CPHA 1) works with panels with and without CS. */
         daisy::SpiHandle::Config::ClockPolarity polarity
@@ -86,7 +107,13 @@ class ExclusiveSpiTransport : public Transport
         ERR_NO_DC_PIN,
     };
 
+    /** Call it after DaisySeed::Init(), which sets up the clocks. It can be
+     *  called again to change the speed while no frame is being sent; then
+     *  call ST7789Display::Init() again too. */
     Result Init(const Config& cfg);
+
+    /** The SPI clock in Hz. */
+    uint32_t ClockHz() const { return clock_hz_; }
 
     void HardwareReset() override;
     void WriteCommand(uint8_t cmd) override;
@@ -110,10 +137,11 @@ class ExclusiveSpiTransport : public Transport
   private:
     static void OnDmaEnd(void* context, daisy::SpiHandle::Result result);
 
-    daisy::SpiHandle spi_;
-    daisy::GPIO      dc_;
-    daisy::GPIO      reset_;
-    bool             has_reset_ = false;
+    daisy::SpiHandle  spi_;
+    daisy::GPIO       dc_;
+    daisy::GPIO       reset_;
+    bool              has_reset_     = false;
+    uint32_t          clock_hz_      = 0;
     volatile uint32_t errors_        = 0;
     volatile uint32_t longest_ticks_ = 0;
     DoneCallback      done_          = nullptr;

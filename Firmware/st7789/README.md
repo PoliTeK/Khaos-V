@@ -1,8 +1,8 @@
 # st7789: ST7789 TFT driver for the Daisy Seed (libDaisy)
 
-Status: milestone 5 of 6. Drawing, text and background frames are confirmed on an
-Adafruit 4313; the libDaisy UI support is new. Milestone 6 is optional extras
-(see the plan doc).
+Status: all milestones are written. Drawing, text, background frames and the
+libDaisy UI support are confirmed on an Adafruit 4313. The faster SPI speeds, the
+one-bit adapter and the backlight control are new and not yet tried on hardware.
 
 ## Quick start
 
@@ -58,20 +58,46 @@ Both `Init` calls return a result you can check. Memory at 240x240:
   buffers that swap on `Flush()`, so afterwards the canvas holds an older frame.
 - `Flush()` never waits. If the last frame is still being sent it returns false
   and counts a dropped frame. Your drawing is kept.
-- A 240x240 frame takes about 74 ms, so about 13 per second at most.
+- A 240x240 frame takes about 74 ms, so about 13 per second at most. For more,
+  see [SPI speed](#spi-speed).
 - Palette changes show from the next `Flush()` on, on the whole screen at once.
 - Draw and flush from the main loop only, not from the audio callback.
 
 ### Effect on audio and other SPI devices
 
-- While a frame is being sent, a short interrupt runs about every 2.5 ms to
-  prepare the next 8 rows. The audio callback has to wait if it is due at that
+- While a frame is being sent, a short interrupt runs about every 2.5 ms
+  (0.8 ms at `FASTEST`) to prepare the next 8 rows. The audio callback has to wait if it is due at that
   moment. `transport.LongestInterruptUs()` tells you for how long at most.
   Measured on a Daisy Seed at 240x240, 8 bpp: 32 us.
 - libDaisy uses one DMA channel for all SPI ports. If another port also uses DMA,
-  its transfer waits until the current frame is finished, up to about 74 ms, and
+  its transfer waits until the current frame is finished, up to about 74 ms
+  at `NORMAL` speed, and
   starting a second one meanwhile blocks. Blocking (non-DMA) transfers on other
   ports are not affected.
+
+## SPI speed
+
+```cpp
+bus.speed = SpiSpeed::FAST; // before transport.Init(bus)
+```
+
+| Speed | Clock | 240x240 frame | Frames per second |
+| --- | --- | --- | --- |
+| `SLOW` | 6.25 MHz | 147 ms | 7 |
+| `NORMAL` (default) | 12.5 MHz | 74 ms | 13 |
+| `FAST` | 20 MHz | 46 ms | 21 |
+| `FASTEST` | 40 MHz | 23 ms | 42 |
+
+With `hw.Init(true)`, which runs the processor at 480 MHz, `FAST` is 24 MHz and
+`FASTEST` is 48 MHz. `transport.ClockHz()` returns the actual clock.
+
+- Run `examples/spi_speed` first. Whether `FAST` and `FASTEST` work depends on the
+  display board and the wiring: keep wires short. The driver can't detect a speed
+  that is too high.
+- **`FAST` and `FASTEST` also speed up the other SPI ports.** SPI1, SPI2 and SPI3
+  share one source clock, which becomes 6.4 times faster (7.7 times at 480 MHz).
+  If another device uses one of these ports, give it a `baud_prescaler` 8 times
+  as large. SPI6 is not affected.
 
 ## What is here
 
@@ -81,6 +107,9 @@ Both `Init` calls return a result you can check. Memory at 240x240:
 | `include/st7789/st7789_transport.h`, `src/st7789_transport.cpp` | `Transport` interface + `ExclusiveSpiTransport` (owns one SPI port, DC, RESET) |
 | `include/st7789/st7789_panel.h`, `src/st7789_panel.cpp` | `ST7789Panel`: reset, init sequence, rotation and GRAM offsets, address window, blocking fills. Used by the display |
 | `include/st7789/st7789_display.h`, `src/st7789_display.cpp` | `ST7789Display<Bpp>`: the class applications use. Canvas + palette + two frame buffers + `Flush()` |
+| `include/st7789/st7789_onebit.h` | `OneBitAdapter<Bpp>`: lets code for libDaisy's black-and-white displays draw on this one |
+| `include/st7789/st7789_backlight.h`, `src/st7789_backlight.cpp` | `Backlight`: optional PWM dimming |
+| `src/spi_clock.h`, `src/spi_clock.cpp` | Internal: SPI source clock and pin speed |
 | `include/st7789/st7789_ui.h` | Connects the display to libDaisy's `UI` class. Only include it if you use `UI` |
 | `include/st7789/palette.h` | `Palette<Bpp>`, named indices in `pal::` |
 | `include/st7789/indexed_canvas.h`, `src/indexed_canvas.cpp` | `IndexedCanvas<Bpp>`: pixel, lines, polyline, rectangles, text, all clipped |
@@ -93,6 +122,8 @@ Both `Init` calls return a result you can check. Memory at 240x240:
 | `examples/text_fonts/` | Test program: every character of each font, alignment, sample menu page |
 | `examples/animation/` | Test program: moving picture with audio running, frame rate and audio timing |
 | `examples/ui_canvas/` | Test program: a graph page and a menu on top of it, with libDaisy's `UI` |
+| `examples/spi_speed/` | Test program: shows which SPI speeds work with your display |
+| `examples/one_bit_menu/` | Test program: libDaisy's `FullScreenItemMenu` through `OneBitAdapter`, dimming the backlight |
 
 ## Use in a libDaisy project
 
@@ -173,15 +204,66 @@ ui.Init(events, controls, {MakeUiCanvas(display)});
   call `Flush()` in a page.
 - Call `ui.Process()` from the main loop as often as you can. It redraws every
   80 ms. To change that: `MakeUiCanvas(display, 0, 100)`, where 0 is the canvas
-  id. For 240x240, don't go below 76 ms: some frames would be dropped and the
-  screen would update less often.
+  id. At 240x240 use 80 for `NORMAL`, 50 for `FAST` and 30 for `FASTEST`. If the
+  time is shorter than a frame takes, frames are dropped and the screen updates
+  less often.
 - `DisplayFrom<8>` must have the same number as `ST7789Display<8>`.
 - To show a menu on top of another page, return false from its `IsOpaque()`.
 - Menus: derive from `daisy::AbstractMenu` and write `Draw()`, as in
-  `examples/ui_canvas/`. `daisy::FullScreenItemMenu` does not work, because it
-  only draws on one-bit displays.
+  `examples/ui_canvas/`. To use `daisy::FullScreenItemMenu`, see the next section.
 - `screenSaverTimeOut` has no effect. `UI::Init()` resets it to 0 because of a
   bug in libDaisy, whatever the display.
+
+## Black-and-white code: OneBitAdapter
+
+libDaisy code written for OLED displays draws on a `OneBitGraphicsDisplay`.
+`OneBitAdapter` is one, and passes everything on to the colour display in two
+colours of your choice:
+
+```cpp
+#include "st7789/st7789_onebit.h"
+
+OneBitAdapter<8> one_bit(display, pal::ORANGE, pal::BLACK);
+
+one_bit.Fill(false);
+one_bit.SetCursor(4, 4);
+one_bit.WriteString("LORENZ", Font_7x10, true);
+one_bit.Update();
+```
+
+With `UI`, pass the adapter instead of the display. libDaisy's own menus then
+work next to your colour pages, which still use `DisplayFrom<8>(canvas)`:
+
+```cpp
+ui.Init(events, controls, {MakeUiCanvas(one_bit)}, 0); // 0: canvas id for the menus
+```
+
+- `Update()` sends in the background, but first waits for the previous frame.
+- `FullScreenItemMenu` is designed for small screens. On 240x240 it works, but its
+  text is small and leaves a lot of empty space.
+
+## Backlight
+
+Optional, and separate from the display classes:
+
+```cpp
+#include "st7789/st7789_backlight.h"
+
+Backlight         backlight;
+Backlight::Config light;
+light.pin = seed::D30;
+backlight.Init(light);
+
+backlight.Set(0.5f); // 0 is off, 1 is fully on
+```
+
+- Pins that work: D3, D4, D11, D12, D16, D18, D19, D28, D29, D30. For any other pin
+  `Init` returns `ERR_PIN`.
+- It uses hardware timers that libDaisy leaves free (TIM8 and TIM12 to TIM17).
+- Pins on the same timer share one frequency: D3 with D4, D16 with D28, D29 with
+  D30.
+- On Adafruit boards, connect the pin to Lite. Without a connection the backlight
+  is always on. If you connect Lite to a fixed voltage, use 3 to 5 V.
 
 ## Build and flash an example
 
@@ -189,15 +271,13 @@ The example Makefiles assume the folder sits at `Firmware/st7789/` in Khaos-V
 (next to `libDaisy/` and `DaisySP/`). Otherwise pass the paths:
 
 ```sh
-cd examples/ui_canvas       # or any other example
+cd examples/spi_speed       # or any other example
 make                       # or: make LIBDAISY_DIR=... DAISYSP_DIR=...
 make program-dfu           # or: make program (ST-Link)
 ```
 
 Wiring (Khaos-V): SPI1 SCK = D8, MOSI = D10, CS = D7, DC = D28, RESET = D2.
-The driver does not control the backlight. On the Adafruit 4313 you can leave
-Lite unconnected: the board pulls it high, so the backlight is on. If you connect
-it to a fixed voltage, use 3 to 5 V.
+Backlight (Lite) can stay unconnected.
 
 ## What to check: panel_bringup
 
@@ -263,6 +343,24 @@ No buttons are needed: the program plays its own input in a loop of 16 s. A
 moving graph fills the screen; a menu opens on top of it while the graph keeps
 moving. Speed, colour and grid change one after the other, and the menu closes.
 USB serial must report 0 dropped frames after each round.
+
+## What to check: spi_speed
+
+![Sample frame](examples/spi_speed/expected.png)
+
+`NORMAL`, `FAST` and `FASTEST` run for 8 s each. At every speed the picture must be
+as clean as at `NORMAL`: even grey checkerboard, smooth colour strip, complete
+yellow border. The first speed that shows noise, wrong colours, a shifted picture
+or nothing at all is too fast.
+
+## What to check: one_bit_menu
+
+![Expected screens](examples/one_bit_menu/expected.png)
+
+No buttons are needed: the program plays its own input in a loop of 14 s. A colour
+page is followed by libDaisy's menu, which dims the backlight to 10 % and back if
+Lite is connected to D30, and then swaps the two colours. USB serial must report
+0 dropped frames after each round.
 
 ## License
 

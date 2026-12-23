@@ -7,6 +7,8 @@ ST7789_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 
 CPP_SOURCES += \
   $(ST7789_DIR)/src/st7789_transport.cpp \
+  $(ST7789_DIR)/src/spi_clock.cpp \
+  $(ST7789_DIR)/src/st7789_backlight.cpp \
   $(ST7789_DIR)/src/st7789_panel.cpp \
   $(ST7789_DIR)/src/indexed_canvas.cpp \
   $(ST7789_DIR)/src/palette_expander.cpp \
