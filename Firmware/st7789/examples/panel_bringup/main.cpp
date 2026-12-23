@@ -37,31 +37,31 @@ static void DrawOrientationTest(Rotation r)
     const int16_t h = panel.Height();
     const int16_t s = 24; // corner square size
 
-    panel.FillBlocking(colors::Black);
+    panel.FillBlocking(colors::BLACK);
 
     // 1 px border: tests that the window offsets are right.
-    panel.FillRectBlocking(0, 0, w, 1, colors::Yellow);
-    panel.FillRectBlocking(0, h - 1, w, 1, colors::Yellow);
-    panel.FillRectBlocking(0, 0, 1, h, colors::Yellow);
-    panel.FillRectBlocking(w - 1, 0, 1, h, colors::Yellow);
+    panel.FillRectBlocking(0, 0, w, 1, colors::YELLOW);
+    panel.FillRectBlocking(0, h - 1, w, 1, colors::YELLOW);
+    panel.FillRectBlocking(0, 0, 1, h, colors::YELLOW);
+    panel.FillRectBlocking(w - 1, 0, 1, h, colors::YELLOW);
 
     // Corners.
-    panel.FillRectBlocking(2, 2, s, s, colors::Red);
-    panel.FillRectBlocking(w - s - 2, 2, s, s, colors::Green);
-    panel.FillRectBlocking(2, h - s - 2, s, s, colors::Blue);
-    panel.FillRectBlocking(w - s - 2, h - s - 2, s, s, colors::White);
+    panel.FillRectBlocking(2, 2, s, s, colors::RED);
+    panel.FillRectBlocking(w - s - 2, 2, s, s, colors::GREEN);
+    panel.FillRectBlocking(2, h - s - 2, s, s, colors::BLUE);
+    panel.FillRectBlocking(w - s - 2, h - s - 2, s, s, colors::WHITE);
 
     // "Up" marker.
-    panel.FillRectBlocking(w / 2 - 30, 6, 60, 8, colors::Magenta);
+    panel.FillRectBlocking(w / 2 - 30, 6, 60, 8, colors::MAGENTA);
 
     // Rotation index as bars.
     const int n = static_cast<int>(r) + 1;
     for(int i = 0; i < n; i++)
         panel.FillRectBlocking(w / 2 - 40 + i * 22, h / 2 - 20, 14, 40,
-                               colors::Cyan);
+                               colors::CYAN);
 
     // Clipping check: this rect starts off-screen and must not wrap.
-    panel.FillRectBlocking(-10, h / 2 + 40, 30, 10, colors::Grey);
+    panel.FillRectBlocking(-10, h / 2 + 40, 30, 10, colors::GREY);
 
     hw.PrintLine("rotation %d: %u x %u", static_cast<int>(r) * 90,
                  panel.Width(), panel.Height());
@@ -96,11 +96,11 @@ int main(void)
     while(1)
     {
         panel.SetRotation(Rotation::R0);
-        TimedFill(colors::Red, "red");
-        TimedFill(colors::Green, "green");
-        TimedFill(colors::Blue, "blue");
-        TimedFill(colors::White, "white");
-        TimedFill(colors::Black, "black");
+        TimedFill(colors::RED, "red");
+        TimedFill(colors::GREEN, "green");
+        TimedFill(colors::BLUE, "blue");
+        TimedFill(colors::WHITE, "white");
+        TimedFill(colors::BLACK, "black");
 
         for(int r = 0; r < 4; r++)
         {

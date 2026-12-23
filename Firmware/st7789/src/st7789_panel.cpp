@@ -149,31 +149,25 @@ void ST7789Panel::SetWindow(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
 void ST7789Panel::FillRectBlocking(
     int16_t x, int16_t y, int16_t w, int16_t h, Color565 c)
 {
-    // Clip to the logical screen.
-    if(x < 0)
-    {
-        w += x;
-        x = 0;
-    }
-    if(y < 0)
-    {
-        h += y;
-        y = 0;
-    }
-    if(x + w > width_)
-        w = static_cast<int16_t>(width_ - x);
-    if(y + h > height_)
-        h = static_cast<int16_t>(height_ - y);
-    if(w <= 0 || h <= 0)
+    // Clip to the logical screen. 32-bit so extreme inputs cannot wrap.
+    const int32_t x0 = x < 0 ? 0 : x;
+    const int32_t y0 = y < 0 ? 0 : y;
+    int32_t       x1 = static_cast<int32_t>(x) + w; // exclusive
+    int32_t       y1 = static_cast<int32_t>(y) + h;
+    if(x1 > width_)
+        x1 = width_;
+    if(y1 > height_)
+        y1 = height_;
+    if(x0 >= x1 || y0 >= y1)
         return;
 
     for(size_t i = 0; i < kLineBufferPixels; i++)
         line_[i] = c.wire;
 
-    SetWindow(x, y, x + w - 1, y + h - 1);
+    SetWindow(x0, y0, x1 - 1, y1 - 1);
 
     transport_->BeginWrite();
-    size_t remaining = static_cast<size_t>(w) * static_cast<size_t>(h);
+    size_t remaining = static_cast<size_t>(x1 - x0) * static_cast<size_t>(y1 - y0);
     while(remaining > 0)
     {
         const size_t n
