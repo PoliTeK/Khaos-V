@@ -88,6 +88,8 @@ class ExclusiveSpiTransport : public Transport
         daisy::Pin sclk = daisy::Pin(daisy::PORTG, 11); /**< Seed D8 */
         daisy::Pin mosi = daisy::Pin(daisy::PORTB, 5);  /**< Seed D10 */
         daisy::Pin cs   = daisy::Pin(daisy::PORTG, 10); /**< Seed D7; Pin() if the panel has no CS */
+
+        /// Data/Command pin of the display
         daisy::Pin dc;                                  /**< required */
         daisy::Pin reset;                               /**< Pin() if tied high */
 
@@ -100,7 +102,7 @@ class ExclusiveSpiTransport : public Transport
             = daisy::SpiHandle::Config::ClockPhase::TWO_EDGE;
     };
 
-    enum class Result
+    enum class Result : uint8_t
     {
         OK,
         ERR_SPI_INIT,
