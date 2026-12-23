@@ -1,7 +1,7 @@
 #include "display.hpp"
 #include "../khaos_defs.hpp"
 #include "../../DaisySeedGFX2/cDisplay.h"
-#include "../../DaisySeedGFX2/UserConfig.h"
+#include "UserConfig.h"
 #include "Vanilla_Extract_20p.h" // font
 
 DECLARE_DISPLAY(g_display);

@@ -102,9 +102,9 @@ static sample_ring_t sample_ring;
 static std::atomic_bool display_pending_refresh{false};
 
 /* --- Main code -------------------------------------------------------------------------------- */
+DaisySeed hw;
 
 int main() {
-    DaisySeed hw;
     display::DisplayDriver display;
 
     // I2C handle for the digipots
@@ -161,7 +161,6 @@ int main() {
         hw.PrintLine("%s", LOG_ERROR);
         goto bad_init;
     }
-    display::init(display);
 
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
