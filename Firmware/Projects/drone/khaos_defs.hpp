@@ -1,6 +1,5 @@
 #pragma once
 #include <array>
-#include <algorithm>
 
 #include <daisy.h>
 
@@ -14,6 +13,17 @@ namespace khaos {
     
     /// Refresh rate of the screen.
     constexpr uint32_t DISPLAY_REFRESH_RATE = 15; // per second
+    
+    constexpr uint32_t INPUT_SAMPLE_RATE = 200; // per second
+
+    /// Number of samples stored in the output buffer.
+    constexpr size_t OUTPUT_BUFFER_SIZE = 64;
+    /// DAC output target sample rate.
+
+    constexpr uint32_t OUTPUT_SAMPLE_RATE = 2000; // per second
+
+    // NOTE: the audio callback is called roughly OUTPUT_SAMPLE_RATE/OUTBUT_BUFFER_SIZE times per second,
+    // meaning that if this value is too small there will be a noticeable latency from inputs to outputs.
 
 
     enum class DigitalModelId : uint8_t {
@@ -33,7 +43,8 @@ namespace khaos {
     using param_t = daisy::MappedFloatValue;
     constexpr param_t::Mapping linear = param_t::Mapping::lin;
 
-    using sample_ring_t = OverwriteRing<math::vec<2, uint8_t>, SAMPLE_RING_SIZE>;
+    using sample_t = math::vec<2, uint8_t>;
+    using sample_ring_t = OverwriteRing<sample_t, SAMPLE_RING_SIZE>;
 
     /// Shared data between UI and sample calculation
     /// Parameter values set by the user + normalized input CVs
@@ -110,4 +121,5 @@ namespace khaos {
         return{first, static_cast<uint8_t>(idx-first), visible};
     }
 
+    void output_dma_callback(uint16_t **out, size_t size);
 }

@@ -40,33 +40,12 @@ constexpr const char *LOG_LABEL = "[Khaos-V]";
 constexpr const char *LOG_ERROR = "ERROR";
 constexpr const char *LOG_OK    = "SUCCESS";
 
-constexpr uint32_t INPUT_SAMPLE_RATE = 200; // per second
-
-/// Number of samples stored in the output buffer.
-constexpr size_t OUTPUT_BUFFER_SIZE = 64;
-/// DAC output target sample rate.
-constexpr uint32_t OUTPUT_SAMPLE_RATE = 10; // per second
-
-// NOTE: the audio callback is called roughly OUTPUT_SAMPLE_RATE/OUTBUT_BUFFER_SIZE times per second,
-// meaning that if this value is too small there will be a noticeable latency from inputs to outputs.
 /* --- Definitions ------------------------------------------------------------------------------ */
-
-/**
- * Contains all hardware handles related to outputs.
- */
-struct KhaosOutput {
-    DacHandle dac;
-    std::array<GPIO, 3> leds;
-
-    /// @brief Initialize DAC channels
-    void init_peripherals();
-};
 
 /// @brief Initializes timers
 void init_timers();
 
 void input_timer_callback(void *data);
-void output_dma_callback(uint16_t **out, size_t size);
 void display_refresh_callback(void *data);
 
 void process_inputs(const io::RawInputData& in);
@@ -88,7 +67,7 @@ daisy::UI ui_handle;
 daisy::UiEventQueue ui_event_queue;
 
 static io::InputHandles input{ui_event_queue};
-static KhaosOutput output;
+static io::OutputHandles output;
 
 /// Triple buffer used to hand parameter snapshots
 /// from the main loop to the DAC DMA callback
@@ -215,34 +194,6 @@ bad_init:
  *  Inits all the output peripherals.
  *  The DAC uses the TIM6 timer, which doesn't clash with the other timers we use.
  */
-void KhaosOutput::init_peripherals() {
-    static std::array<std::array<uint16_t, OUTPUT_BUFFER_SIZE>, 2> output_buf;
-
-    // DAC configuration
-    DacHandle::Config dac_config;
-    dac_config.chn = DacHandle::Channel::BOTH;
-    // TODO: set correct driver strength
-    dac_config.buff_state = DacHandle::BufferState::DISABLED; /* driver strength */
-    dac_config.bitdepth = DacHandle::BitDepth::BITS_12;
-    dac_config.mode = DacHandle::Mode::DMA;
-    dac_config.target_samplerate = OUTPUT_SAMPLE_RATE;
-    dac.Init(dac_config);
-    dac.Start(output_buf[0].data(), output_buf[1].data(), output_buf[0].size(),
-              output_dma_callback);
-
-    // LED configuration
-    GPIO::Config led_config;
-    led_config.mode = GPIO::Mode::OUTPUT;
-
-    led_config.pin = seed::D4;
-    leds[0].Init(led_config);
-
-    led_config.pin = seed::D5;
-    leds[1].Init(led_config);
-
-    led_config.pin = seed::D6;
-    leds[2].Init(led_config);
-}
 
 void init_timers() {
     TimerHandle::Config config;
@@ -443,7 +394,7 @@ static inline uint16_t remap_to_u12(float v, float scale) {
     return static_cast<uint16_t>(std::clamp(n, 0.0f, 4095.0f));
 }
 
-void output_dma_callback(uint16_t **out, size_t size) {
+void khaos::output_dma_callback(uint16_t **out, size_t size) {
     constexpr size_t UI_SAMPLES_PER_SECOND = 10;
     constexpr size_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / UI_SAMPLES_PER_SECOND;
 

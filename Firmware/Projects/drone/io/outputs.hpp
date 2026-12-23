@@ -3,6 +3,8 @@
 #include <daisy_seed.h>
 #include "digipot/digipot.hpp"
 
+#include <array>
+
 namespace khaos::io {
     /// @brief Daisy Seed peripheral used to communicate with the digipots.
     constexpr daisy::I2CHandle::Config::Peripheral I2C_PERIPHERAL
@@ -23,6 +25,19 @@ namespace khaos::io {
     constexpr uint32_t I2C_TIMEOUT_MS = 10;
 
     //
+
+    /**
+     * Contains all hardware handles related to outputs.
+     */
+    struct OutputHandles {
+        daisy::DacHandle dac;
+        std::array<daisy::GPIO, 3> leds;
+
+        /// @brief Initialize DAC channels
+        void init_peripherals();
+    };
+
+    // 
 
     daisy::I2CHandle::Result init_i2c(daisy::I2CHandle &i2c);
 
