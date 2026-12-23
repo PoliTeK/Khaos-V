@@ -37,8 +37,9 @@ Palette<4>       palette4;
 static uint8_t  buffer[GUARD + CanvasBytes(8, WIDTH, HEIGHT) + GUARD];
 static Color565 chunk[CHUNK_ROWS * WIDTH];
 
-/** Sends a canvas to the panel and waits until it is done. Milestone 4
- *  replaces this with a DMA transfer in the background. */
+/** Sends a canvas to the panel and waits until it is done. Applications use
+ *  ST7789Display instead, which does this in the background; this example
+ *  only tests the canvas. */
 template <int Bpp>
 static void Show(const IndexedCanvas<Bpp>& canvas, const Palette<Bpp>& palette)
 {

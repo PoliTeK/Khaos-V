@@ -14,8 +14,8 @@ enum class Rotation : uint8_t
 };
 
 /** Controller-level ST7789 driver: init sequence, rotation, address window
- *  and blocking fills. Knows nothing about framebuffers; the display class
- *  (milestone 4) builds on it. */
+ *  and blocking fills. Knows nothing about framebuffers. Applications use
+ *  ST7789Display, which builds on it. */
 class ST7789Panel
 {
   public:

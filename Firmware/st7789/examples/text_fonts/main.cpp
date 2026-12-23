@@ -40,8 +40,9 @@ static uint8_t  buffer8[CanvasBytes(8, WIDTH, HEIGHT)];
 static uint8_t  buffer4[CanvasBytes(4, WIDTH, HEIGHT)];
 static Color565 chunk[CHUNK_ROWS * WIDTH];
 
-/** Sends a canvas to the panel and waits until it is done. Milestone 4
- *  replaces this with a DMA transfer in the background. */
+/** Sends a canvas to the panel and waits until it is done. Applications use
+ *  ST7789Display instead, which does this in the background; this example
+ *  only tests the canvas. */
 template <int Bpp>
 static void Show(const IndexedCanvas<Bpp>& canvas, const Palette<Bpp>& palette)
 {
@@ -84,7 +85,7 @@ static void ShowScreens(IndexedCanvas<Bpp>& canvas, const Palette<Bpp>& palette)
     System::Delay(4000);
 }
 
-int main()
+int main(void)
 {
     hw.Init();
     hw.StartLog(false); // set true to wait for a serial monitor
@@ -103,11 +104,7 @@ int main()
             System::Delay(100);
         }
     }
-
-    auto config = ST7789Panel::Config::Square240();
-    config.rotation = Rotation::R180;
-
-    panel.Init(transport, config);
+    panel.Init(transport, ST7789Panel::Config::Square240());
 
     canvas8.Attach(buffer8, WIDTH, HEIGHT);
     canvas4.Attach(buffer4, WIDTH, HEIGHT);

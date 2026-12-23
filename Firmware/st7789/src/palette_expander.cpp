@@ -1,7 +1,20 @@
 #include "st7789/palette_expander.h"
+#include <cstring>
 
 namespace st7789
 {
+namespace
+{
+    // Writes two pixels with one store. The output is usually in uncached
+    // memory, where the number of stores decides how long a chunk takes.
+    // `left` lands at the lower address on the little-endian STM32.
+    inline void WritePair(Color565* out, Color565 left, Color565 right)
+    {
+        const uint32_t pair = left.wire | (uint32_t(right.wire) << 16);
+        std::memcpy(static_cast<void*>(out), &pair, sizeof(pair));
+    }
+} // namespace
+
 template <int Bpp>
 void ExpandRows(const IndexedCanvas<Bpp>& canvas,
                 const Palette<Bpp>&       palette,
@@ -14,22 +27,16 @@ void ExpandRows(const IndexedCanvas<Bpp>& canvas,
     for(int32_t r = 0; r < rows; r++)
     {
         const uint8_t* src = canvas.Row(int16_t(y + r));
-        if(Bpp == 8)
+        int32_t        x   = 0;
+        for(; x + 1 < width; x += 2, out += 2)
         {
-            for(int32_t x = 0; x < width; x++)
-                *out++ = lut[src[x]];
+            if(Bpp == 8)
+                WritePair(out, lut[src[x]], lut[src[x + 1]]);
+            else
+                WritePair(out, lut[src[x / 2] >> 4], lut[src[x / 2] & 0x0F]);
         }
-        else
-        {
-            for(int32_t x = 0; x + 1 < width; x += 2)
-            {
-                const uint8_t b = *src++;
-                *out++          = lut[b >> 4];
-                *out++          = lut[b & 0x0F];
-            }
-            if(width & 1)
-                *out++ = lut[*src >> 4];
-        }
+        if(x < width) // odd width
+            *out++ = Bpp == 8 ? lut[src[x]] : lut[src[x / 2] >> 4];
     }
 }
 
