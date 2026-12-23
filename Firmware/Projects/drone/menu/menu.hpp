@@ -9,10 +9,6 @@
 namespace khaos {
     // constexpr uint32_t MODEL_LIST_POPUP_DURATION_MS = 5000;
 
-    // Items number in ModelListMenu
-    // TODO: fare attenzione che ITEM_COUNT sia corretto...
-    constexpr size_t ITEM_COUNT = 3;
-
     /// Initializes the UI and provides it with a reference to the model parameters.
     bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, ModelData& data,
                  const sample_ring_t& sample_ring,
@@ -25,6 +21,10 @@ namespace khaos {
             friend decltype(init_ui) init_ui;
 
         public:
+            // Items number in ModelListMenu
+            // TODO: fare attenzione che ITEM_COUNT sia corretto...
+            static constexpr size_t ITEM_COUNT = 3;
+
             std::array<daisy::AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
 
             /// Default initialization for the model list menu.

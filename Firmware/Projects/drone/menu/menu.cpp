@@ -86,12 +86,7 @@ bool GraphPage::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_
 void GraphPage::OnFocusGained() { menu_state = MenuState::NoMenu; }
 
 ModelListMenu::ModelListMenu(ModelData *model_data) : model_data(model_data) {
-    // TODO: fare attenzione che ITEM_COUNT sia corretto...
-    constexpr size_t ITEM_COUNT = 3;
-    std::array<daisy::AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
-
     // Place your chaotic models here
-
     menu_items[0].text = "Rossler";
     menu_items[0].type = daisy::AbstractMenu::ItemType::openUiPageItem;
     menu_items[0].asOpenUiPageItem.pageToOpen = &parameters_menu_P1;
