@@ -84,7 +84,7 @@ static void ShowScreens(IndexedCanvas<Bpp>& canvas, const Palette<Bpp>& palette)
     System::Delay(4000);
 }
 
-int main(void)
+int main()
 {
     hw.Init();
     hw.StartLog(false); // set true to wait for a serial monitor
@@ -103,7 +103,11 @@ int main(void)
             System::Delay(100);
         }
     }
-    panel.Init(transport, ST7789Panel::Config::Square240());
+
+    auto config = ST7789Panel::Config::Square240();
+    config.rotation = Rotation::R180;
+
+    panel.Init(transport, config);
 
     canvas8.Attach(buffer8, WIDTH, HEIGHT);
     canvas4.Attach(buffer4, WIDTH, HEIGHT);
