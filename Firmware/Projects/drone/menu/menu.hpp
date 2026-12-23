@@ -4,7 +4,7 @@
 
 #include <daisy.h>
 #include "../khaos_defs.hpp"
-#include "../display/display.hpp" 
+#include "../io/display/display.hpp" 
 
 namespace khaos {
     // constexpr uint32_t MODEL_LIST_POPUP_DURATION_MS = 5000;

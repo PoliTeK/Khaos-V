@@ -18,13 +18,13 @@ namespace khaos {
 
     /// Number of samples stored in the output buffer.
     constexpr size_t OUTPUT_BUFFER_SIZE = 64;
-    /// DAC output target sample rate.
 
+    /// DAC output target sample rate.
     constexpr uint32_t OUTPUT_SAMPLE_RATE = 2000; // per second
 
     // NOTE: the audio callback is called roughly OUTPUT_SAMPLE_RATE/OUTBUT_BUFFER_SIZE times per second,
     // meaning that if this value is too small there will be a noticeable latency from inputs to outputs.
-
+    void output_dma_callback(uint16_t **out, size_t size);
 
     enum class DigitalModelId : uint8_t {
         Rossler = 0,
@@ -95,31 +95,6 @@ namespace khaos {
 
         // TODO: normalized cv values [0, 1]
         std::array<float, 2> cv;
-
-        // TODO: implement reset()
-        void reset();
-            // reset to default values or to a preset
     };
 
-    struct ScrollWindow {
-        uint8_t first; // first item index
-        uint8_t sel_row; // selected row
-        uint8_t visible; // number of visible rows
-    };
-
-    constexpr ScrollWindow scroll_window(uint8_t idx, size_t n) {
-        const uint8_t count = static_cast<uint8_t>(n);
-        const uint8_t visible = count < 3 ? count : 3;
-
-        uint8_t centered = visible > 0 ? static_cast<uint8_t>(idx-(visible-1)) : 0;
-        if (idx < visible-1 || visible == 0) {
-            centered = 0;
-        }
-        const uint8_t max_first = static_cast<uint8_t>(count-visible);
-        const uint8_t first = centered > max_first ? max_first : centered;
-
-        return{first, static_cast<uint8_t>(idx-first), visible};
-    }
-
-    void output_dma_callback(uint16_t **out, size_t size);
 }

@@ -1,12 +1,12 @@
 #include "menu.hpp"
-#include "../display/display.hpp"
 #include "../io/inputs.hpp"
+#include "../io/display/display.hpp"
+#include "st7789/st7789_ui.h"
 
 using namespace daisy;
 using namespace khaos;
 using namespace st7789;
 
-// TODO: Initialize with proper display driver
 static UiCanvasDescriptor canvas_descriptor{};
 
 static GraphPage graph_page{nullptr, nullptr};
@@ -30,7 +30,7 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data,
     parameters_menu_P1.model_data = &data;
     parameters_menu_P2.model_data = &data;
 
-    canvas_descriptor = display::init(display);
+    canvas_descriptor = st7789::MakeUiCanvas(display);
 
     // okBttnId and cancelBttnId are unused because we use the
     // encoder swithces instead of buttons, generating

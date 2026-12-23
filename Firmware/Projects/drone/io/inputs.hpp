@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <atomic>
 
 #include <daisy.h>
 
@@ -16,10 +15,11 @@ namespace khaos::io {
         Parameter1,
         Parameter2,
         ModelSelection,
-        DigitalScale
+        DigitalScale,
+        NUM_ENCODERS
     };
 
-    constexpr inline std::array<std::uint16_t, 4> ENCODER_IDS {
+    constexpr inline std::array<std::uint16_t, NUM_ENCODERS> ENCODER_IDS {
         Parameter1, Parameter2,
         ModelSelection, DigitalScale
     };
@@ -28,11 +28,9 @@ namespace khaos::io {
      *  @brief Bundle of input data coming from external hardware.
      */
     struct RawInputData {
-        std::array<int32_t, 4> encoder_increments;
+        std::array<int8_t, NUM_ENCODERS> encoder_increments{0};
 
-        /// Counters for how many times each switch was pressed.
-        /// Using a counter is needed to avoid losing updates accidentally.
-        std::array<bool, 4> switch_states{false};
+        std::array<bool, NUM_ENCODERS> switch_states{false};
 
         /// Control Voltages
         std::array<uint16_t, 2> cvs{0};
@@ -42,12 +40,12 @@ namespace khaos::io {
      * Contains all hardware handles related to inputs.
      */
     struct InputHandles {
-        std::atomic_bool pending_refresh{false};
+    private:
+        daisy::UiEventQueue& event_queue_;
 
+    public:
         daisy::AdcHandle adc;
-        std::array<daisy::Encoder, 4> encoders;
-
-        daisy::UiEventQueue& event_queue;
+        std::array<daisy::Encoder, NUM_ENCODERS> encoders;
 
         enum AdcChannels { ADC_CV0 = 0, ADC_CV1, ADC_NUM_CHANNELS };
 
@@ -59,7 +57,6 @@ namespace khaos::io {
 
         /// Reads inputs and pushes events to the event queue.
         RawInputData read_inputs();
-        
     };
 
 }

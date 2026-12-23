@@ -15,8 +15,6 @@
 #include "io/digipot/digipot.hpp"
 #include "khaos_defs.hpp"
 
-#include "display/display.hpp"
-
 #include "io/inputs.hpp"
 #include "io/outputs.hpp"
 
@@ -25,6 +23,7 @@
 // Chaotic models
 #include "math/chaos_osc.hpp"
 #include "math/models.hpp"
+#include "math/remap.hpp"
 
 #include "menu/menu.hpp"
 
@@ -35,12 +34,12 @@
 using namespace daisy;
 using namespace khaos;
 
-/* --- Configuration ---------------------------------------------------------------------------- */
+/* --- Configuration ------------------------------------------------------- */
 constexpr const char *LOG_LABEL = "[Khaos-V]";
 constexpr const char *LOG_ERROR = "ERROR";
 constexpr const char *LOG_OK    = "SUCCESS";
 
-/* --- Definitions ------------------------------------------------------------------------------ */
+/* --- Definitions --------------------------------------------------------- */
 
 /// @brief Initializes timers
 void init_timers();
@@ -54,20 +53,12 @@ void process_inputs(const io::RawInputData& in);
 // If the digipots are not connected, this will stall forever
 void write_outputs(I2CHandle &i2c_handle);
 
-static inline uint16_t remap_to_u12(float v, float scale);
-
-/* --- Global variables ------------------------------------------------------------------------- */
+/* --- Global variables ---------------------------------------------------- */
 
 /// TIM3: 16-bit timer
-TimerHandle input_timer;
+static TimerHandle input_timer;
 /// TIM4: 16-bit timer
-TimerHandle display_timer;
-
-daisy::UI ui_handle;
-daisy::UiEventQueue ui_event_queue;
-
-static io::InputHandles input{ui_event_queue};
-static io::OutputHandles output;
+static TimerHandle display_timer;
 
 /// Triple buffer used to hand parameter snapshots
 /// from the main loop to the DAC DMA callback
@@ -78,17 +69,18 @@ static TriBuf<ModelData>::Reader model_data_reader; // owner: output_dma_callbac
 static sample_ring_t sample_ring;
 
 static std::atomic_bool display_pending_refresh{false};
+static std::atomic_bool input_pending_refresh{false};
 
-/* --- Main code -------------------------------------------------------------------------------- */
+/* --- Main code ----------------------------------------------------------- */
 
 int main() {
     DaisySeed hw;
-    display::DisplayDriver display;
-
-    // I2C handle for the digipots
-    daisy::I2CHandle i2c_handle;
-
     hw.Init();
+
+    daisy::UI ui_handle;
+    daisy::UiEventQueue ui_event_queue;
+    io::InputHandles input{ui_event_queue};
+    io::OutputHandles output;
 
 #ifdef DEBUG
     hw.StartLog(true);
@@ -111,20 +103,31 @@ int main() {
     hw.PrintLine("%s Acquired model data handles", LOG_LABEL);
 
     input.init_peripherals();
-    output.init_peripherals();
     init_timers();
 
-    hw.PrintLine("%s I/O peripherals initialization: %s", LOG_LABEL, LOG_OK);
+    hw.Print("%s I/O peripherals initialization: ", LOG_LABEL);
+    switch (output.init_peripherals()) {
+        case io::OutputHandles::Result::OK:
+            hw.PrintLine(LOG_OK);
+            break;
+        case io::OutputHandles::Result::ERR_DIGIPOT_I2C:
+            hw.PrintLine("%s (I2C init)", LOG_ERROR);
+            goto bad_init;
+        case io::OutputHandles::Result::ERR_DISPLAY_SPI_INIT:
+            hw.PrintLine("%s (SPI init)", LOG_ERROR);
+            goto bad_init;
+        case io::OutputHandles::Result::ERR_DISPLAY_NO_DC_PIN:
+            hw.PrintLine("%s (display: no DC pin)", LOG_ERROR);
+            goto bad_init;
+        case io::OutputHandles::Result::ERR_DISPLAY_NO_BUFFER:
+            hw.PrintLine("%s (display: no buffer)", LOG_ERROR);
+            goto bad_init;
+        case io::OutputHandles::Result::ERR_DISPLAY_CHUNKS_NOT_FOR_DMA:
+            hw.PrintLine("%s (display: invalid chunks for DMA)", LOG_ERROR);
+            goto bad_init;
+    }
 
     // TODO: re-enable when the digipots are connected
-    // hw.Print("%s Init I2C Port 1: ", LOG_LABEL);
-    // if (io::init_i2c(i2c_handle) == daisy::I2CHandle::Result::OK) {
-    //     hw.PrintLine("%s", LOG_OK);
-    // } else {
-    //     hw.PrintLine("%s", LOG_ERROR);
-    //     goto bad_init;
-    // }
-
     // hw.Print("%s Check digipots: ", LOG_LABEL);
     // if (i2c_check_addr(i2c_handle, khaos::io::I2C_DIGIPOT_ADDRESS) == I2CHandle::Result::OK) {
     //     hw.PrintLine("%s", LOG_OK);
@@ -133,15 +136,10 @@ int main() {
     //     goto bad_init;
     // }
 
-    // there is no way to check if this fails
-    //hw.PrintLine("%s Display initialization...", LOG_LABEL);
-    //display::init(display);
-    // already done in menu.cpp!
-
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
     if (khaos::init_ui(ui_handle, ui_event_queue,
-         model_data_writer.data(), sample_ring, display)) {
+         model_data_writer.data(), sample_ring, output.display)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);
@@ -158,7 +156,7 @@ int main() {
 
     while (true) {
         // Process input data if new data is available
-        if (input.pending_refresh.exchange(false, std::memory_order_acquire)) {
+        if (input_pending_refresh.exchange(false, std::memory_order_acquire)) {
             process_inputs(input.read_inputs());
 
             // TODO: re-enable when the digipots are connected
@@ -189,11 +187,10 @@ bad_init:
     }
 }
 
+// TODO: split
 /**
- *  Inits all the output peripherals.
  *  The DAC uses the TIM6 timer, which doesn't clash with the other timers we use.
  */
-
 void init_timers() {
     TimerHandle::Config config;
 
@@ -235,7 +232,7 @@ void init_timers() {
     display_timer.Start();
 }
 
-/* --- Input processing (main-loop context only) ------------------------------------------------ */
+/* --- Input processing (main-loop context only) --------------------------- */
 
 /**
  *  Transforms raw input data (encoder deltas + CVs) into model parameters.
@@ -249,7 +246,7 @@ void init_timers() {
  */
 void process_inputs(const io::RawInputData& in) {
     // Last applied encoder values to derive per-frame deltas of the cumulative increments
-    static std::array<int32_t, 4> last_inc = {0,0,0,0};
+    static std::array<int8_t, 4> last_inc = {0,0,0,0};
 
     if (!model_data_writer) {
         return;
@@ -367,30 +364,25 @@ void process_inputs(const io::RawInputData& in) {
     }
 }
 
-void write_outputs(I2CHandle& i2c_handle) {
+void write_outputs(io::OutputHandles& output) {
     auto& model_data = model_data_writer.data();
 
     // Digipot writes (blocking I2C is fine here: main context, 20 Hz, cached)
-    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper0, model_data.analog1.user_a);
-    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper1, model_data.analog1.user_b);
-    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper2, model_data.analog2.user_a);
-    io::write_digipot_cached(i2c_handle, digipot::Wiper::Wiper3, model_data.analog2.user_b);
+    output.write_digipot_cached(digipot::Wiper::Wiper0, model_data.analog1.user_a);
+    output.write_digipot_cached(digipot::Wiper::Wiper1, model_data.analog1.user_b);
+    output.write_digipot_cached(digipot::Wiper::Wiper2, model_data.analog2.user_a);
+    output.write_digipot_cached(digipot::Wiper::Wiper3, model_data.analog2.user_b);
 }
 
 
-/* --- Callbacks -------------------------------------------------------------------------------- */
+/* --- Callbacks ----------------------------------------------------------- */
 
 void input_timer_callback(void *data) {
-    input.pending_refresh.store(true, std::memory_order_release);
+    input_pending_refresh.store(true, std::memory_order_release);
 }
 
-/**
-* Maps a centered float (roughly within +-1 after scaling) onto the
-* 12-bit unsigned DAC range, centered at half scale and clamped.
-*/
-static inline uint16_t remap_to_u12(float v, float scale) {
-    float n = v * scale * 0.5f + 2048.0f;
-    return static_cast<uint16_t>(std::clamp(n, 0.0f, 4095.0f));
+void display_refresh_callback(void *data) {
+    display_pending_refresh.store(true, std::memory_order_release);
 }
 
 void khaos::output_dma_callback(uint16_t **out, size_t size) {
@@ -477,9 +469,5 @@ void khaos::output_dma_callback(uint16_t **out, size_t size) {
             sample_ring.push({ x >> 4, y >> 4 });
         }
     }
-}
-
-void display_refresh_callback(void *data) {
-    display_pending_refresh.store(true, std::memory_order_release);
 }
 
