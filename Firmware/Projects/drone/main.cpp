@@ -17,7 +17,6 @@
 
 #include "display/display.hpp"
 
-#include "io/i2c_utils.hpp"
 #include "io/inputs.hpp"
 #include "io/outputs.hpp"
 

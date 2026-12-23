@@ -1,1 +1,4 @@
 .DS_Store
+Firmware/compile_commands.json
+Firmware/.cache/
+.claude
