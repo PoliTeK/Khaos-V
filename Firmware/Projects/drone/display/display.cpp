@@ -2,32 +2,38 @@
 
 using namespace daisy;
 using namespace khaos::display;
+using namespace st7789;
 
-void clear_cd(const UiCanvasDescriptor& canvas) {
-    auto display = static_cast<DisplayDriver*>(canvas.handle_);
-    display->Fill(false);
-}
-
-void flush_cd(const UiCanvasDescriptor& canvas) {
-    auto display = static_cast<DisplayDriver*>(canvas.handle_);
-    display->Update();
-}
+//TODO: MANDATORY to verify ALL + Bpp shared variable
+static uint8_t frames[FrameBufferSize(DISPLAY_BPP, DISP_W, DISP_H)];
+static Color565 DMA_BUFFER_MEM_SECTION chunks[ChunkBufferSize(DISP_W, DISP_H)];
 
 UiCanvasDescriptor khaos::display::init(DisplayDriver& display) {
-    UiCanvasDescriptor canvas{0, &display, 30, 0, false, clear_cd, flush_cd};
-
+    
+    static ExclusiveSpiTransport transport;
+    ExclusiveSpiTransport::Config transport_cfg;
     DisplayDriver::Config display_cfg;
 
     // Set up the SPI Pins for SPI1
-    display_cfg.driver_config.transport_config.spi_config.pin_config.sclk = SCLK_PIN;
-    display_cfg.driver_config.transport_config.spi_config.pin_config.mosi = MOSI_PIN;
-    display_cfg.driver_config.transport_config.spi_config.pin_config.nss = NSS_PIN;
+    transport_cfg.sclk  = SCLK_PIN;
+    transport_cfg.mosi  = MOSI_PIN;
+    transport_cfg.cs    = NSS_PIN;
+    transport_cfg.dc    = DC_PIN;
+    transport_cfg.reset = RESET_PIN;
 
-    // Command and Reset Pins
-    display_cfg.driver_config.transport_config.pin_config.dc    = DC_PIN;
-    display_cfg.driver_config.transport_config.pin_config.reset = RESET_PIN;
+    if (transport.Init(transport_cfg) != ExclusiveSpiTransport::Result::OK) {
+        // ERR_NO_DC_PIN / ERR_SPI_INIT
+    }
+    
+    display_cfg.panel  = ST7789Panel::Config::Square240();
+    display_cfg.frames = frames;
+    display_cfg.chunks = chunks;
 
-    display.Init(display_cfg);    
+    if (display.Init(transport, display_cfg) != DisplayDriver::Result::OK) {
+        // ERR_NO_BUFFER / ERR_CHUNKS_NOT_FOR_DMA
+    }
+
+    UiCanvasDescriptor canvas = MakeUiCanvas(display);
 
     return canvas;
 }

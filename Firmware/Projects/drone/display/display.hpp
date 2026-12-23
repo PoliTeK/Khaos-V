@@ -1,9 +1,16 @@
 #pragma once
-#include <daisy_seed.h>
-#include <dev/oled_ssd130x.h>
+#include <daisy_seed.h> 
+#include "st7789/st7789_ui.h"
 
 namespace khaos::display {
-    using DisplayDriver = daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver>;
+    constexpr int DISPLAY_BPP = 4;
+    using DisplayDriver = st7789::ST7789Display<DISPLAY_BPP>;
+    
+    // Display Dimensions
+    constexpr uint16_t DISP_W = 240;
+    constexpr uint16_t DISP_H = 240;
+    constexpr uint8_t ROW_H = 24; // menu row: font height+margin
+    constexpr uint8_t TEXT_X = 8; // left text margin
 
     // SPI pin configuration
     constexpr daisy::Pin SCLK_PIN = daisy::seed::D8;

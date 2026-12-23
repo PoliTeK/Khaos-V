@@ -30,8 +30,9 @@ namespace khaos {
             /// Default initialization for the model list menu.
             ModelListMenu(ModelData*);
 
-            bool OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) override;
-
+            bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
+            bool OnMenuEncoderTurned(int16_t turns, uint16_t steps_per_revolution) override;
+            // bool OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) override; implement later cancelbutton
             /// Draws the menu.
             void Draw(const daisy::UiCanvasDescriptor& canvas) override;
     };
@@ -120,6 +121,7 @@ namespace khaos {
         void OnFocusGained() override;
 
         bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
+        bool OnMenuEncoderTurned(int16_t turns, uint16_t steps_per_revolution) override;
         bool OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) override;
 
         void Draw(const daisy::UiCanvasDescriptor& canvas) override;

@@ -2,10 +2,9 @@
 #include "../display/display.hpp"
 #include "../io/inputs.hpp"
 
-#include <cstring>
-
 using namespace daisy;
 using namespace khaos;
+using namespace st7789;
 
 // TODO: Initialize with proper display driver
 static UiCanvasDescriptor canvas_descriptor{};
@@ -14,15 +13,6 @@ static GraphPage graph_page{nullptr, nullptr};
 static ModelListMenu model_list_menu{nullptr};
 static ParametersMenu parameters_menu_P1{nullptr, true};
 static ParametersMenu parameters_menu_P2{nullptr, false};
-
-// clear = Fill(false)
-static void clear_canvas(const UiCanvasDescriptor& canvas) {
-    static_cast<display::DisplayDriver*>(canvas.handle_)->Fill(false);
-}
-//  flush = Update()
-static void flush_canvas(const UiCanvasDescriptor& canvas) {
-    static_cast<display::DisplayDriver*>(canvas.handle_)->Update();
-}
 
 bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data,
                     const sample_ring_t &sample_ring, 
@@ -40,11 +30,7 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data,
     parameters_menu_P1.model_data = &data;
     parameters_menu_P2.model_data = &data;
 
-    canvas_descriptor.id_ = 0;
-    canvas_descriptor.handle_ = &display;
-    canvas_descriptor.updateRateMs_ = 1000u/DISPLAY_REFRESH_RATE; // circa 66 ms (15 Hz), da verificare
-    canvas_descriptor.clearFunction_ = clear_canvas;
-    canvas_descriptor.flushFunction_ = flush_canvas;
+    canvas_descriptor = display::init(display);
 
     // okBttnId and cancelBttnId are unused because we use the
     // encoder swithces instead of buttons, generating
@@ -79,6 +65,12 @@ bool GraphPage::OnMenuEncoderActivityChanged(bool is_currently_active) {
     return false;
 }
 
+bool GraphPage::OnMenuEncoderTurned(int16_t turns, uint16_t stepsPerRevolution) {
+    //TODO: IMPLEMENT model switching (A/D)
+    return false;
+}
+
+
 bool GraphPage::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
     return false;
 }
@@ -102,8 +94,9 @@ ModelListMenu::ModelListMenu(ModelData *model_data) : model_data(model_data) {
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);
 }
 
-bool ModelListMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
-    if (encoder_id == io::ModelSelection) {
+bool ModelListMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
+    //TODO: IMPLEMENT CANCEL BUTTON ON DIGITALSCALE ENCODER SWITCH
+    //if (encoder_id == io::ModelSelection) {
         // TODO: select digital model under cursor
         // auto idx = GetSelectedItemIdx();
 
@@ -139,17 +132,23 @@ bool ModelListMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_curren
 
             return true;
         }
-    } else if (encoder_id == io::DigitalScale) {
+    /*
+    }else if (encoder_id == io::DigitalScale) {
         if (is_currently_active) {
             Close();
             return true;
         }
     }
+        */ 
 
     // don't propagate events to previous pages
     return true;
 }
 
+bool ModelListMenu::OnMenuEncoderTurned(int16_t turns, uint16_t stepsPerRevolution) {
+    //TODO: implement scrolling
+    return false;
+}
 
 void param_select(void *context);
 

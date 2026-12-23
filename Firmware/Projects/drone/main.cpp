@@ -134,8 +134,9 @@ int main() {
     // }
 
     // there is no way to check if this fails
-    hw.PrintLine("%s Display initialization...", LOG_LABEL);
-    display::init(display);
+    //hw.PrintLine("%s Display initialization...", LOG_LABEL);
+    //display::init(display);
+    // already done in menu.cpp!
 
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
@@ -169,8 +170,6 @@ int main() {
         // Update UI and refresh display
         if (display_pending_refresh.exchange(false, std::memory_order_acquire)) {
             ui_handle.Process();
-            
-            hw.PrintLine("Refresh! :3");
         }
     }
 
