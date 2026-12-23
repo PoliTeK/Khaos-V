@@ -1,18 +1,28 @@
 #pragma once
 #include <daisy_seed.h>
-#include <dev/oled_ssd130x.h>
 
 namespace khaos::display {
-    using DisplayDriver = daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver>;
+    //using DisplayDriver = daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver>;
+    // Display Dimensions
+    constexpr uint16_t DISP_W = 240;
+    constexpr uint16_t DISP_H = 240;
+    constexpr uint8_t ROW_H = 24; // menu row: font height+margin
+    constexpr uint8_t TEXT_X = 8; // left text margin
 
-    // SPI pin configuration
-    constexpr daisy::Pin SCLK_PIN = daisy::seed::D8;
-    constexpr daisy::Pin MOSI_PIN = daisy::seed::D10;
-    constexpr daisy::Pin NSS_PIN  = daisy::seed::D7;
+    class DisplayDriver {
+        public:
+            bool Init();
 
-    // Other pins required by the display
-    constexpr daisy::Pin DC_PIN = daisy::seed::D28;
-    constexpr daisy::Pin RESET_PIN = daisy::seed::D2;
+            // Interface with daisy::UI
+            void Fill(bool on);
+            void Update();
+            void DrawLine(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, bool on = true);
+            void DrawRect(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, bool on = true, bool fill = false);
+            void SetCursor(uint16_t x, uint16_t y);
+            void WriteString(const char* str, bool on = true);
+    };
 
-    daisy::UiCanvasDescriptor init(DisplayDriver &display);
+    daisy::UiCanvasDescriptor& canvas();
+
+    bool init(DisplayDriver& display);
 }

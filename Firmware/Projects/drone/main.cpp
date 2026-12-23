@@ -157,12 +157,16 @@ int main() {
 
     // there is no way to check if this fails
     hw.PrintLine("%s Display initialization...", LOG_LABEL);
+    if(!display::init(display)){
+        hw.PrintLine("%s", LOG_ERROR);
+        goto bad_init;
+    }
     display::init(display);
 
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
     if (khaos::init_ui(ui_handle, ui_event_queue,
-         model_data_writer.data(), sample_ring, display)) {
+         model_data_writer.data(), sample_ring)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);
@@ -192,7 +196,7 @@ int main() {
         if (display_pending_refresh.exchange(false, std::memory_order_acquire)) {
             ui_handle.Process();
             
-            hw.PrintLine("Refresh! :3");
+            //hw.PrintLine("Refresh! :3");
         }
     }
 

@@ -6,6 +6,7 @@
 #include "../khaos_defs.hpp"
 #include "../display/display.hpp" 
 
+
 namespace khaos {
     // constexpr uint32_t MODEL_LIST_POPUP_DURATION_MS = 5000;
 
@@ -15,8 +16,7 @@ namespace khaos {
 
     /// Initializes the UI and provides it with a reference to the model parameters.
     bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, ModelData& data,
-                 const sample_ring_t& sample_ring,
-                display::DisplayDriver& display);
+                 const sample_ring_t& sample_ring);
 
     class ModelListMenu : public daisy::AbstractMenu {
         private:

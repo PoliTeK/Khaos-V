@@ -21,9 +21,9 @@ void InputHandles::init_peripherals() {
     encoders[1].Init(seed::D19, seed::D20, seed::D25); // input 2
 
     // Model selection: analog1, analog2 or digital
-    encoders[2].Init(seed::D2, seed::D3, seed::D26);
+    encoders[2].Init(seed::D15, seed::D16, seed::D26); //TODO: correct pins! (display)
 
-    // Digital model selection
+    // Scale
     encoders[3].Init(seed::D13, seed::D14, seed::D27);
 }
 
