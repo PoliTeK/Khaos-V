@@ -1,8 +1,8 @@
+#include "menu.hpp"
 #include "../display/display.hpp"
 #include "../io/inputs.hpp"
-#include "menu.hpp"
 
-#include "cstring"
+#include <cstring>
 
 using namespace daisy;
 using namespace khaos;
@@ -282,170 +282,9 @@ bool ParametersMenu::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t
     return false;
 }
 
-// ---------------------------------------------------------------------
-// DRAWING
-// ---------------------------------------------------------------------
-namespace {
-    constexpr uint16_t DISP_W = 128; // TODO update to 240
-    constexpr uint16_t DISP_H = 64; // TODO update to 240
-
-    inline uint16_t gx(uint8_t v) {
-        return static_cast<uint16_t>((v*(DISP_W-1)+128)>>8); // coord on 8 bits
-    }
-    inline uint16_t gy(uint8_t v) {
-        const uint16_t p = static_cast<uint16_t>((v*(DISP_H-1)+128)>>8); // coord on 8 bits
-        return static_cast<uint16_t>(DISP_H-1-p); // (0,0) is the upper left corner
-    }
-}
-
-
 OptionsMenu::OptionsMenu() {
     menu_items[0].type = ItemType::valueItem;
     menu_items[0].text = "Prova Opzioni";
 
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);
 }
-
-void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
-    auto& driver = *static_cast<display::DisplayDriver *>(canvas.handle_);
-
-    std::array<math::vec<2, uint8_t>, GRAPH_SAMPLE_COUNT> points;
-    sample_ring->snapshot_locked(points.data(), points.size());
-
-    // TODO: remap to a small window so that there is space left for the text
-    for (size_t i = 0; i < points.size() - 1; i++) {
-        //driver.DrawLine(points[i].x(), points[i].y(), points[i+1].x(), points[i+1].y(), true);
-        driver.DrawLine(gx(points[i].x()), gy(points[i].y()), 
-                        gx(points[i+1].x()), gy(points[i+1].y()),
-                        true);
-    }
-
-    driver.SetCursor(16, 32);
-    driver.WriteString("Graph going...", Font_6x8, true);
-}
-
-void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
-    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
-
-    const auto win = scroll_window(GetSelectedItemIdx(), menu_items.size());
-
-    // TODO: adapt to 240x240
-    constexpr uint8_t FIRST_ROW_Y = 4; // 128x64: rows at y = 4, 14, 24
-    for (uint8_t r = 0; r < win.visible; r++) {
-        driver->SetCursor(4, FIRST_ROW_Y + r * 10);
-        driver->WriteString(menu_items[win.first + r].text, Font_6x8, true);
-    }
-    // Selection rectangle aligned to the selected row (text is 8 px tall)
-    const uint8_t y = FIRST_ROW_Y + win.sel_row * 10;
-    driver->DrawRect(1, y - 1, 60, y + 8, true, false);
-
-    /*
-    uint8_t idx;
-    uint8_t rect_position;
-    std::array<uint8_t, 3> drawn_items;
-
-    idx = GetSelectedItemIdx();
-
-    // TO DO:
-    // - show three dots at the beginning or at the ending of the list
-    //      if more than three models can be selected
-    // - Logic to manage less than three models selection
-    if (idx == 0) {
-        drawn_items[0] = idx;
-        drawn_items[1] = idx + 1;
-        drawn_items[2] = idx + 2;
-        rect_position = 0;
-    } else if (idx == menu_items.size()) {
-        drawn_items[0] = idx - 2;
-        drawn_items[1] = idx - 1;
-        drawn_items[2] = idx;
-        rect_position = 1;
-    } else {
-        drawn_items[0] = idx - 1;
-        drawn_items[1] = idx;
-        drawn_items[2] = idx + 1;
-        rect_position = 2;
-    }
-    // First position of the shown list
-    driver->SetCursor(4, 4);
-    driver->WriteString(menu_items[drawn_items[0]].text, Font_6x8, true);
-    // Second position of the shown list
-    driver->SetCursor(4, 14);
-    driver->WriteString(menu_items[drawn_items[1]].text, Font_6x8, true);
-    // Third position of the shown list
-    driver->SetCursor(4, 24);
-    driver->WriteString(menu_items[drawn_items[2]].text, Font_6x8, true);
-    // Model selection
-    driver->DrawRect(1, rect_position * 10, 60, rect_position * 10 + 9, true, false);
-    */
-
-    }
-
-// NOTE: not used yet
-void OptionsMenu::Draw(const UiCanvasDescriptor &canvas) {
-    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
-
-    // TODO: implement drawing
-    (void)driver;
-}
-
-void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
-    auto driver = static_cast<display::DisplayDriver *>(canvas.handle_);
-    
-    // Header in the top-left corner
-    driver->SetCursor(4, 4);
-    driver->WriteString(isP1 ? "P1" : "P2", Font_6x8, true);
-
-    // Scroll window computed on the ACTIVE item count (1, 2 or 3),
-    // not on the array capacity PARAM_ITEM_COUNT.
-    const auto win = scroll_window(GetSelectedItemIdx(), active_items);
-    constexpr uint8_t FIRST_ROW_Y = 14; // rows at y = 14, 24, 34
-    for (uint8_t r = 0; r < win.visible; r++) {
-        driver->SetCursor(6, FIRST_ROW_Y + r * 10);
-        driver->WriteString(menu_items[win.first + r].text, Font_6x8, true);
-    }
-
-    // Selection rectangle aligned to the selected row (was misaligned
-    // by 10 px with the old "rect_position * 10 .. +19")
-    const uint8_t y = FIRST_ROW_Y + win.sel_row * 10;
-    driver->DrawRect(1, y - 1, 60, y + 8, true, false);
-
-    /*
-    uint8_t idx, drawn_items[3], rect_position;
-    idx = GetSelectedItemIdx();
-
-    driver->SetCursor(4, 4);
-    if (isP1) {
-        driver->WriteString("P1", Font_6x8, true);
-    } else {
-        driver->WriteString("P2", Font_6x8, true);
-    }
-    if (idx == 0) {
-        drawn_items[0] = idx;
-        drawn_items[1] = idx + 1;
-        drawn_items[2] = idx + 2;
-        rect_position = 0;
-    } else if (idx == menu_items.size()) {
-        drawn_items[0] = idx - 2;
-        drawn_items[1] = idx - 1;
-        drawn_items[2] = idx;
-        rect_position = 1;
-    } else {
-        drawn_items[0] = idx - 1;
-        drawn_items[1] = idx;
-        drawn_items[2] = idx + 1;
-        rect_position = 2;
-    }
-    // First position of the shown list
-    driver->SetCursor(6, 14);
-    driver->WriteString(menu_items[drawn_items[0]].text, Font_6x8, true);
-    // Second position of the shown list
-    driver->SetCursor(6, 24);
-    driver->WriteString(menu_items[drawn_items[1]].text, Font_6x8, true);
-    // Third position of the shown list
-    driver->SetCursor(6, 34);
-    driver->WriteString(menu_items[drawn_items[2]].text, Font_6x8, true);
-    // Model selection
-    driver->DrawRect(1, rect_position * 10, 60, rect_position * 10 + 19, true, false);
-    */
-};

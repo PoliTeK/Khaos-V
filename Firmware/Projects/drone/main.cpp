@@ -40,12 +40,12 @@ constexpr const char *LOG_LABEL = "[Khaos-V]";
 constexpr const char *LOG_ERROR = "ERROR";
 constexpr const char *LOG_OK    = "SUCCESS";
 
-constexpr uint32_t INPUT_SAMPLE_RATE = 20; // per second
+constexpr uint32_t INPUT_SAMPLE_RATE = 200; // per second
 
 /// Number of samples stored in the output buffer.
 constexpr size_t OUTPUT_BUFFER_SIZE = 64;
 /// DAC output target sample rate.
-constexpr uint32_t OUTPUT_SAMPLE_RATE = 100; // per second
+constexpr uint32_t OUTPUT_SAMPLE_RATE = 10; // per second
 
 // NOTE: the audio callback is called roughly OUTPUT_SAMPLE_RATE/OUTBUT_BUFFER_SIZE times per second,
 // meaning that if this value is too small there will be a noticeable latency from inputs to outputs.
@@ -311,8 +311,8 @@ void process_inputs(const io::RawInputData& in) {
     constexpr auto ENC_P2 = static_cast<size_t>(io::InputId::Parameter2);
 
     /* ---- 1. Encoder deltas (raw ticks + fractional turns)---- */
-    int32_t ticks_p1 = in.encoder_increments[ENC_P1]- last_inc[ENC_P1];
-    int32_t ticks_p2 = in.encoder_increments[ENC_P2]- last_inc[ENC_P2];
+    int32_t ticks_p1 = in.encoder_increments[ENC_P1] - last_inc[ENC_P1];
+    int32_t ticks_p2 = in.encoder_increments[ENC_P2] - last_inc[ENC_P2];
 
     last_inc[ENC_P1] = in.encoder_increments[ENC_P1];
     last_inc[ENC_P2] = in.encoder_increments[ENC_P2];

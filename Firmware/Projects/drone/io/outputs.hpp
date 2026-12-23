@@ -20,7 +20,7 @@ namespace khaos::io {
      */
     constexpr uint8_t I2C_DIGIPOT_ADDRESS = 0b0101100;
 
-    constexpr uint32_t I2C_TIMEOUT_MS = 10;   
+    constexpr uint32_t I2C_TIMEOUT_MS = 10;
 
     //
 
