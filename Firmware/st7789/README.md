@@ -1,8 +1,8 @@
 # st7789: ST7789 TFT driver for the Daisy Seed (libDaisy)
 
-Status: milestone 4 of 6. Drawing and text are confirmed on an Adafruit 4313;
-frames are now sent in the background with DMA. The libDaisy UI adapters and the
-backlight come next (see the plan doc).
+Status: milestone 5 of 6. Drawing, text and background frames are confirmed on an
+Adafruit 4313; the libDaisy UI support is new. Milestone 6 is optional extras
+(see the plan doc).
 
 ## Quick start
 
@@ -67,6 +67,7 @@ Both `Init` calls return a result you can check. Memory at 240x240:
 - While a frame is being sent, a short interrupt runs about every 2.5 ms to
   prepare the next 8 rows. The audio callback has to wait if it is due at that
   moment. `transport.LongestInterruptUs()` tells you for how long at most.
+  Measured on a Daisy Seed at 240x240, 8 bpp: 32 us.
 - libDaisy uses one DMA channel for all SPI ports. If another port also uses DMA,
   its transfer waits until the current frame is finished, up to about 74 ms, and
   starting a second one meanwhile blocks. Blocking (non-DMA) transfers on other
@@ -80,6 +81,7 @@ Both `Init` calls return a result you can check. Memory at 240x240:
 | `include/st7789/st7789_transport.h`, `src/st7789_transport.cpp` | `Transport` interface + `ExclusiveSpiTransport` (owns one SPI port, DC, RESET) |
 | `include/st7789/st7789_panel.h`, `src/st7789_panel.cpp` | `ST7789Panel`: reset, init sequence, rotation and GRAM offsets, address window, blocking fills. Used by the display |
 | `include/st7789/st7789_display.h`, `src/st7789_display.cpp` | `ST7789Display<Bpp>`: the class applications use. Canvas + palette + two frame buffers + `Flush()` |
+| `include/st7789/st7789_ui.h` | Connects the display to libDaisy's `UI` class. Only include it if you use `UI` |
 | `include/st7789/palette.h` | `Palette<Bpp>`, named indices in `pal::` |
 | `include/st7789/indexed_canvas.h`, `src/indexed_canvas.cpp` | `IndexedCanvas<Bpp>`: pixel, lines, polyline, rectangles, text, all clipped |
 | `include/st7789/font.h` | `Font`: lets the canvas use libDaisy's fonts |
@@ -90,6 +92,7 @@ Both `Init` calls return a result you can check. Memory at 240x240:
 | `examples/canvas_primitives/` | Test program: drawing screens at 8 and 4 bpp, stress test, timings |
 | `examples/text_fonts/` | Test program: every character of each font, alignment, sample menu page |
 | `examples/animation/` | Test program: moving picture with audio running, frame rate and audio timing |
+| `examples/ui_canvas/` | Test program: a graph page and a menu on top of it, with libDaisy's `UI` |
 
 ## Use in a libDaisy project
 
@@ -148,20 +151,53 @@ display.DrawString(x, 60, "28.00", Font_11x18, pal::WHITE);
 Coming from `WriteString` on a libDaisy display: there is no cursor, so pass
 the position instead of calling `SetCursor`, and a colour instead of `true`.
 
+## Use with libDaisy's UI
+
+```cpp
+#include "st7789/st7789_ui.h"
+
+class GraphPage : public daisy::UiPage
+{
+    void Draw(const daisy::UiCanvasDescriptor& canvas) override
+    {
+        auto& display = DisplayFrom<8>(canvas);
+        display.DrawString(4, 4, "LORENZ", Font_7x10, pal::WHITE);
+    }
+};
+
+// After display.Init():
+ui.Init(events, controls, {MakeUiCanvas(display)});
+```
+
+- `UI` clears the canvas before your pages draw and flushes it afterwards. Don't
+  call `Flush()` in a page.
+- Call `ui.Process()` from the main loop as often as you can. It redraws every
+  80 ms. To change that: `MakeUiCanvas(display, 0, 100)`, where 0 is the canvas
+  id. For 240x240, don't go below 76 ms: some frames would be dropped and the
+  screen would update less often.
+- `DisplayFrom<8>` must have the same number as `ST7789Display<8>`.
+- To show a menu on top of another page, return false from its `IsOpaque()`.
+- Menus: derive from `daisy::AbstractMenu` and write `Draw()`, as in
+  `examples/ui_canvas/`. `daisy::FullScreenItemMenu` does not work, because it
+  only draws on one-bit displays.
+- `screenSaverTimeOut` has no effect. `UI::Init()` resets it to 0 because of a
+  bug in libDaisy, whatever the display.
+
 ## Build and flash an example
 
 The example Makefiles assume the folder sits at `Firmware/st7789/` in Khaos-V
 (next to `libDaisy/` and `DaisySP/`). Otherwise pass the paths:
 
 ```sh
-cd examples/animation       # or any other example
+cd examples/ui_canvas       # or any other example
 make                       # or: make LIBDAISY_DIR=... DAISYSP_DIR=...
 make program-dfu           # or: make program (ST-Link)
 ```
 
 Wiring (Khaos-V): SPI1 SCK = D8, MOSI = D10, CS = D7, DC = D28, RESET = D2.
-Backlight (Lite) is not controlled yet; the Adafruit 4313
-keeps it on by default.
+The driver does not control the backlight. On the Adafruit 4313 you can leave
+Lite unconnected: the board pulls it high, so the backlight is on. If you connect
+it to a fixed voltage, use 3 to 5 V.
 
 ## What to check: panel_bringup
 
@@ -218,6 +254,15 @@ audio callback, how late it was at worst, and the longest display interrupt.
 If the screen stays black or shows noise, check that `chunks` is declared with
 `DMA_BUFFER_MEM_SECTION`. If the tone clicks, lower `CHUNK_ROWS` in
 `st7789_display.h`, for example to 4, which roughly halves the interrupt time.
+
+## What to check: ui_canvas
+
+![Sample frame](examples/ui_canvas/expected.png)
+
+No buttons are needed: the program plays its own input in a loop of 16 s. A
+moving graph fills the screen; a menu opens on top of it while the graph keeps
+moving. Speed, colour and grid change one after the other, and the menu closes.
+USB serial must report 0 dropped frames after each round.
 
 ## License
 

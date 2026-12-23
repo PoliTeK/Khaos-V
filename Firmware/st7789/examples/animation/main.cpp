@@ -9,7 +9,8 @@
 //   3. 30 ms TIMER Flush() every 30 ms, faster than the panel can follow.
 //                  Expect about 11 fps, and roughly two in three dropped.
 //
-// While it moves, the white bar must stay straight and in one piece. The strip at the bottom scrolls by changing the palette only.
+// While it moves, the white bar must stay straight and in one piece. The strip at
+// the bottom scrolls by changing the palette only.
 //
 // The numbers go to USB serial after each test, and tests 2 and 3 also show
 // their frame rate on screen. "audio" is the processor time used by the audio
