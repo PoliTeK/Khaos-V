@@ -99,6 +99,10 @@ class ST7789Display : public IndexedCanvas<Bpp>
     /** True while a frame is being sent. */
     bool IsBusy() const { return busy_.load(std::memory_order_acquire); }
 
+    /** Waits until no frame is being sent.
+     *  @return False if that takes over 2 s, which means a hardware fault. */
+    bool WaitUntilIdle();
+
     /** Colours used by the canvas. Changes show from the next Flush() on and
      *  never affect a frame that is already being sent. */
     Palette<Bpp>& GetPalette() { return palette_; }
@@ -129,7 +133,6 @@ class ST7789Display : public IndexedCanvas<Bpp>
     void        ExpandNextChunk();
     void        SendNextChunk();
     void        EndFrame();
-    bool        WaitUntilIdle();
     void        AttachBackBuffer();
     Color565*   Chunk(int16_t index) const;
 
