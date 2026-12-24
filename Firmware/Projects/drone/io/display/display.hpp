@@ -25,5 +25,5 @@ namespace khaos::display {
 
     // Other pins required by the display
     constexpr daisy::Pin DC_PIN = daisy::seed::D28;
-    constexpr daisy::Pin RESET_PIN = daisy::seed::D2;
+    constexpr daisy::Pin RESET_PIN = daisy::seed::D4; //TODO: choose the right one
 }

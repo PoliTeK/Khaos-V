@@ -70,8 +70,8 @@ bool GraphPage::OnMenuEncoderTurned(int16_t turns, uint16_t stepsPerRevolution) 
     return false;
 }
 
-
-bool GraphPage::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
+bool GraphPage::OnValueEncoderActivityChanged(bool is_currently_active) {
+    //TODO: Implement OptionsMenu
     return false;
 }
 
@@ -95,59 +95,50 @@ ModelListMenu::ModelListMenu(ModelData *model_data) : model_data(model_data) {
 }
 
 bool ModelListMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
-    //TODO: IMPLEMENT CANCEL BUTTON ON DIGITALSCALE ENCODER SWITCH
-    //if (encoder_id == io::ModelSelection) {
-        // TODO: select digital model under cursor
-        // auto idx = GetSelectedItemIdx();
+    // TODO: select digital model under cursor
 
-        if (is_currently_active && model_data) {
-            auto selected_idx = GetSelectedItemIdx();
+    if (is_currently_active && model_data) {
+        auto selected_idx = GetSelectedItemIdx();
 
-            model_data->selected_model_type = ModelType::Digital;
+        model_data->selected_model_type = ModelType::Digital;
 
-            switch (selected_idx) {
-            case 0: {
-                model_data->selected_digital_model = DigitalModelId::Rossler;
-                break;
-            }
-            case 1: {
-                model_data->selected_digital_model = DigitalModelId::Halvorsen;
-                break;
-            }
-            case 2: {
-                model_data->selected_digital_model = DigitalModelId::Sprott;
-                break;
-            }
-            default:
-                break;
-            }
-
-            // Call proper item function: AbstractMenu already implements the correct
-            // functionality for us, so we manually invoke OnOkayButton
-            static_cast<AbstractMenu*>(this)->OnOkayButton(1, false);
-
-            // close AFTER we opened the parameter menu, otherwise
-            // the previous call won't see the parent ui
-            Close();
-
-            return true;
+        switch (selected_idx) {
+        case 0: {
+            model_data->selected_digital_model = DigitalModelId::Rossler;
+            break;
         }
-    /*
-    }else if (encoder_id == io::DigitalScale) {
-        if (is_currently_active) {
-            Close();
-            return true;
+        case 1: {
+            model_data->selected_digital_model = DigitalModelId::Halvorsen;
+            break;
         }
+        case 2: {
+            model_data->selected_digital_model = DigitalModelId::Sprott;
+            break;
+        }
+        default:
+            break;
+        }
+
+        // Call proper item function: AbstractMenu already implements the correct
+        // functionality for us, so we manually invoke OnOkayButton
+        static_cast<AbstractMenu*>(this)->OnOkayButton(1, false);
+
+        // close AFTER we opened the parameter menu, otherwise
+        // the previous call won't see the parent ui
+        Close();
+
+        return true;
     }
-        */ 
 
     // don't propagate events to previous pages
     return true;
 }
 
-bool ModelListMenu::OnMenuEncoderTurned(int16_t turns, uint16_t stepsPerRevolution) {
-    //TODO: implement scrolling
-    return false;
+bool ModelListMenu::OnValueEncoderActivityChanged(bool is_currently_active) {
+    if(is_currently_active) {
+        Close();
+    }
+    return true;
 }
 
 void param_select(void *context);
@@ -163,14 +154,22 @@ void param_select(void *context) {
 
     auto selected = menu.GetSelectedItemIdx();
 
+    if(menu.IsConfirmItem(selected)) {
+        if (menu.IsP1()) {
+            ui.OpenPage(parameters_menu_P2);
+        }
+        ui.ClosePage(menu);
+        return;
+    }
+
     if (menu.IsP1()) {
         menu.GetModelData()->p1 = selected;
         ui.OpenPage(parameters_menu_P2);
     } else {
-        // TODO: optionally give an info message about this situation
-        if (menu.GetModelData()->p1 == selected)
+        if (menu.GetModelData()->p1 == selected) {
+            // TODO: optionally give an info message about this situation
             return;
-
+        }
         menu.GetModelData()->p2 = selected;
     }
 
@@ -189,14 +188,36 @@ void ParametersMenu::OnShow() {
     // Initialize with the maximum number of parameters
     // Rember that PARAM_ITEM_COUNT (set in param_ranges.hpp)
     // sets the maximum value!
+
+    // TODO: move value_items array inside ModelData
+    switch (model_data->selected_digital_model) {
+        case DigitalModelId::Rossler: {
+            param_count = 3;
+            break;
+        }
+        case DigitalModelId::Halvorsen: {
+            param_count = 1;
+            break;
+        }
+        case DigitalModelId::Sprott: {
+            param_count = 2;
+            break;
+        }
+        default: {
+            param_count = 0;
+            break;
+        }
+    }
+
     menu_items[0].text = "a";
     menu_items[1].text = "b";
     menu_items[2].text = "c";
 
-    if (isP1) {
-        auto p1 = model_data->p1;
-        menu_items[p1].text = "-";
+    const uint8_t taken = model_data->p1;
+    if (taken < param_count) {
+        menu_items[taken].text = "-";
     }
+
 
     for (auto & menu_item : menu_items) {
         menu_item.type = AbstractMenu::ItemType::callbackFunctionItem;
@@ -204,38 +225,18 @@ void ParametersMenu::OnShow() {
         menu_item.asCallbackFunctionItem.context = this;
     }
 
-    size_t actual_size;
-
-    // TODO: move value_items array inside ModelData
-    switch (model_data->selected_digital_model) {
-        case DigitalModelId::Rossler: {
-            actual_size = 3;
-            break;
-        }
-        case DigitalModelId::Halvorsen: {
-            actual_size = 1;
-            break;
-        }
-        case DigitalModelId::Sprott: {
-            actual_size = 2;
-            break;
-        }
-        default: {
-            actual_size = 0;
-            break;
-        }
-    }
-
-    Init(menu_items.data(), actual_size,
+    // "Confirm" button item
+    menu_items[param_count].text = "Confirm";
+    menu_items[param_count].type = AbstractMenu::ItemType::callbackFunctionItem;
+    menu_items[param_count].asCallbackFunctionItem.callbackFunction = param_select;
+    menu_items[param_count].asCallbackFunctionItem.context = this;
+    
+    // Track the active count for Draw() (libDaisy hides num_items_)
+    active_items = static_cast<uint8_t>(param_count + 1);
+    
+    Init(menu_items.data(), active_items,
             Orientation::upDownSelectLeftRightModify, true);
 
-    // Track the active count for Draw() (libDaisy hides num_items_)
-    active_items = static_cast<uint8_t>(actual_size);
-}
-
-bool ParametersMenu::OnEncoderActivityChanged(uint16_t encoder_id, bool is_currently_active) {
-    // TODO: implement back/confirm
-    return false;
 }
 
 param_t *select_value(ModelData *data, uint8_t index) {
@@ -274,6 +275,24 @@ bool ParametersMenu::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t
         return true;
     }
     return false;
+}
+
+bool ParametersMenu::IsConfirmItem(int16_t idx) const {
+    return idx >= static_cast<int16_t>(param_count);
+}
+
+bool ParametersMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
+    if (is_currently_active && model_data) {
+        static_cast<AbstractMenu*>(this)->OnOkayButton(1, false);
+    }
+    return true;
+}
+
+bool ParametersMenu::OnValueEncoderActivityChanged(bool is_currently_active) {
+    if(is_currently_active) {
+        Close();
+    }
+    return true;
 }
 
 OptionsMenu::OptionsMenu() {

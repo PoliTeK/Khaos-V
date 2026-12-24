@@ -5,18 +5,21 @@ using namespace daisy;
 using namespace khaos;
 using namespace st7789;
 
+//TODO: parametrize COLOR for OptionsMenu instead of "pal::WHITE"
+//TODO: choose bigger font
+
 namespace {
     inline uint16_t gx(uint8_t v) {
-        return static_cast<uint16_t>((static_cast<uint32_t>(v) * (display::DISP_W - 1) + 128) >> 8); // coord on 8 bits
+        return static_cast<uint16_t>((static_cast<uint32_t>(v) * (display::WIDTH - 1) + 128) >> 8); // coord on 8 bits
     }
     inline uint16_t gy(uint8_t v) {
-        const uint16_t p = static_cast<uint16_t>((static_cast<uint32_t>(v) * (display::DISP_H - 1) + 128) >> 8); // coord on 8 bits
-        return static_cast<uint16_t>(display::DISP_H - 1 - p); 
+        const uint16_t p = static_cast<uint16_t>((static_cast<uint32_t>(v) * (display::HEIGHT - 1) + 128) >> 8); // coord on 8 bits
+        return static_cast<uint16_t>(display::HEIGHT - 1 - p); 
     }
 }
 
 void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
-    auto& driver = st7789::DisplayFrom<display::DISPLAY_BPP>(canvas);
+    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
 
     std::array<math::vec<2, uint8_t>, GRAPH_SAMPLE_COUNT> points; //not static because it's small
     sample_ring->snapshot_locked(points.data(), points.size());
@@ -28,18 +31,18 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
                         pal::WHITE);
     }
 
-    driver.DrawString(display::TEXT_X, display::DISP_H - display::ROW_H,
+    driver.DrawString(display::TEXT_X, display::HEIGHT - display::ROW_H,
                     "Graph going...", Font_7x10, pal::WHITE);
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
-    auto& driver = st7789::DisplayFrom<display::DISPLAY_BPP>(canvas);
+    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
 
     const auto win = scroll_window(GetSelectedItemIdx(), menu_items.size());
 
     //TODO: test/verify these values
     constexpr int16_t RECT_X    = 2;
-    constexpr int16_t RECT_W    = display::DISP_W - 5;
+    constexpr int16_t RECT_W    = display::WIDTH - 5;
     constexpr int16_t RECT_H    = display::ROW_H - 2;  
     constexpr int16_t FIRST_ROW_Y = 8;
 
@@ -55,21 +58,21 @@ void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
 
 // NOTE: not used yet
 void OptionsMenu::Draw(const UiCanvasDescriptor &canvas) {
-    auto& driver = st7789::DisplayFrom<display::DISPLAY_BPP>(canvas);
+    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
 
     // TODO: implement drawing
     (void)driver;
 }
 
 void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
-    auto& driver = st7789::DisplayFrom<display::DISPLAY_BPP>(canvas);
+    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
     
     // Header in the top-left corner
     driver.DrawString(display::TEXT_X, 4, isP1 ? "P1" : "P2", Font_7x10, pal::WHITE);
 
     //TODO: test/verify these values
     constexpr int16_t RECT_X      = 2;
-    constexpr int16_t RECT_W      = display::DISP_W - 5;
+    constexpr int16_t RECT_W      = display::WIDTH - 5;
     constexpr int16_t RECT_H      = display::ROW_H - 2;
     constexpr int16_t FIRST_ROW_Y = 32;
 
