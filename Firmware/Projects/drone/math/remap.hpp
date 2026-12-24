@@ -3,10 +3,19 @@
 #include <algorithm>
 
 /**
-* Maps a centered float (roughly within +-1 after scaling) onto the
-* 12-bit unsigned DAC range, centered at half scale and clamped.
-*/
-inline uint16_t remap_to_u12(float v, float scale) {
-    float n = v * scale * 0.5f + 2048.0f;
-    return static_cast<uint16_t>(std::clamp(n, 0.0f, 4095.0f));
+ *  Maps a value `v` in range [-1, 1] to the DAC range [0, 4096-1].
+ *  The result is clamped so that, even if `v` exceeds the range above,
+ *  it remains inside the DAC range.
+ */
+inline uint16_t map_to_dac(float v) {
+    constexpr float MAX = static_cast<float>(1 << 12);
+    float n = (v + 1.0f) * 0.5f * (MAX - 1.0f);
+    float c = std::clamp(n, 0.0f, MAX - 1.0f);
+    return static_cast<uint16_t>(c);
+}
+
+template<class I>
+inline I map_to_integer(float v, I min, I max) {
+    float n = (v + 1.0f) * 0.5f * (max - min) + min;
+    return static_cast<I>(n);
 }

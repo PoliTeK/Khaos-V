@@ -458,15 +458,15 @@ void khaos::output_dma_callback(uint16_t **out, size_t size) {
 
         // TODO: allow user to read .z()
         // TODO: remap parameters to both CV and display resulutions
-        uint16_t x, y;
-        x = remap_to_u12(state.x(), cur_scale);
-        y = remap_to_u12(state.y(), cur_scale);
+        float x, y;
+        x = state.x() * cur_scale;
+        y = state.y() * cur_scale;
 
-        out[0][i] = x;
-        out[1][i] = y;
+        out[0][i] = static_cast<uint16_t>(map_to_dac(x));
+        out[1][i] = static_cast<uint16_t>(map_to_dac(y));
 
         if (sample_num++ % SAMPLE_DECIMATION == 0) {
-            sample_ring.push({ x >> 4, y >> 4 });
+            sample_ring.push({x, y});
         }
     }
 }

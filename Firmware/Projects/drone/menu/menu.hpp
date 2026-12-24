@@ -126,24 +126,4 @@ namespace khaos {
         
         void Draw(const daisy::UiCanvasDescriptor& canvas) override;
     };
-
-    struct ScrollWindow {
-        uint8_t first; // first item index
-        uint8_t sel_row; // selected row
-        uint8_t visible; // number of visible rows
-    };
-
-    constexpr ScrollWindow scroll_window(uint8_t idx, size_t n) {
-        const uint8_t count = static_cast<uint8_t>(n);
-        const uint8_t visible = count < PARAM_ITEM_COUNT ? count : PARAM_ITEM_COUNT; //TODO: it's not 3!
-
-        uint8_t centered = visible > 0 ? static_cast<uint8_t>(idx-(visible-1)) : 0;
-        if (idx < visible-1 || visible == 0) {
-            centered = 0;
-        }
-        const uint8_t max_first = static_cast<uint8_t>(count-visible);
-        const uint8_t first = centered > max_first ? max_first : centered;
-
-        return{first, static_cast<uint8_t>(idx-first), visible};
-    }
 }

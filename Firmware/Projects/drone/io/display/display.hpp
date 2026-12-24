@@ -14,10 +14,6 @@ namespace khaos::display {
     constexpr uint16_t WIDTH  = 240;
     constexpr uint16_t HEIGHT = 240;
 
-    // TODO: move to menu.hpp
-    constexpr uint8_t ROW_H = 24; // menu row: font height+margin
-    constexpr uint8_t TEXT_X = 8; // left text margin
-
     // SPI pin configuration
     constexpr daisy::Pin SPI_SCLK = daisy::seed::D8;
     constexpr daisy::Pin SPI_MOSI = daisy::seed::D10;

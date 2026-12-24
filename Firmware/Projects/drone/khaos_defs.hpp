@@ -43,8 +43,7 @@ namespace khaos {
     using param_t = daisy::MappedFloatValue;
     constexpr param_t::Mapping linear = param_t::Mapping::lin;
 
-    using sample_t = math::vec<2, uint8_t>;
-    using sample_ring_t = OverwriteRing<sample_t, SAMPLE_RING_SIZE>;
+    using sample_ring_t = OverwriteRing<math::vec2f, SAMPLE_RING_SIZE>;
 
     /// Shared data between UI and sample calculation
     /// Parameter values set by the user + normalized input CVs
