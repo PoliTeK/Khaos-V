@@ -38,6 +38,9 @@ public:
             return _buf != nullptr;
         }
 
+        /// The element owned by the writer.
+        /// After swap() this is a DIFFERENT element, with old contents: call
+        /// data() again and write the whole value. publish() does both.
         T &data() {
             // exploits the fact that the reader will only swap the last two elements,
             // leaving the first intact
@@ -58,6 +61,12 @@ public:
         }
 
         const T &data() const { return const_cast<Writer *>(this)->data(); }
+
+        /// Copies a complete value and makes it available to the reader.
+        void publish(const T &value) {
+            data() = value;
+            swap();
+        }
 
         void swap() {
             uint8_t current = _buf->_state.load(std::memory_order_acquire);
