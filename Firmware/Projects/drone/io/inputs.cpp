@@ -47,7 +47,7 @@ RawInputData InputHandles::read_inputs() {
             event_queue_.AddEncoderActivityChanged(ENCODER_IDS[i], true);
         }
 
-        if (data.switch_states[i]) {
+        if (encoders[i].FallingEdge()) {
             event_queue_.AddEncoderActivityChanged(ENCODER_IDS[i], false);
         }
     }
