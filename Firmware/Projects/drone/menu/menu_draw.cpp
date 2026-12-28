@@ -11,17 +11,19 @@ using namespace khaos;
 using namespace st7789;
 using namespace math;
 
+static FontDef font = Font_11x18;
+
 constexpr uint16_t ROW_H = 24; // menu row: font height+margin
 constexpr uint16_t TEXT_X = 8; // left text margin
 
-static FontDef font = Font_11x18;
-
 // Map normalized coordinates (x, y in [-1, 1]) to screen coordinates
 // (x in [0, WIDTH-1] and y [0, HEIGHT-1]), flipping y as well.
-inline math::vec<2, int16_t> map_to_screen(vec2f nc) {
+inline math::vec<2, int16_t> map_to_screen(vec2f nc, vec2f offset = {}, float scale = 1.0f) {
     math::vec<2, int16_t> result;
+    nc = (nc + offset) * scale;
+
     result.x() = map_to_integer<int16_t>(nc.x(), 0, display::WIDTH - 1);
-    result.y() = map_to_integer<int16_t>(nc.y(), display::WIDTH - 1, 0);
+    result.y() = map_to_integer<int16_t>(nc.y(), display::HEIGHT - 1, 0);
 
     return result;
 }
@@ -47,28 +49,49 @@ constexpr ScrollWindow scroll_window(uint8_t idx, size_t n) {
 }
 
 void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
-    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
+    auto& driver = DisplayFrom<display::BPP>(canvas);
 
     std::array<vec2f, GRAPH_SAMPLE_COUNT> points; //not static because it's small
     sample_ring->snapshot_locked(points.data(), points.size());
 
     // TODO: remap to a small window so that there is space left for the text
-    auto p1 = map_to_screen(points[0]);
+    auto scale = display_scale.Get();
+    vec2f offset = {};
+
+    auto p1 = map_to_screen(points[0], offset, scale);
+
     for (size_t i = 0; i < points.size() - 1; i++) {
-        auto p2 = map_to_screen(points[i+1]);
+        auto p2 = map_to_screen(points[i+1], offset, scale);
 
         driver.DrawLine(p1.x(), p1.y(), p2.x(), p2.y(),
                         palette::TEXT);
 
+        // prepare for the next cycle
         p2 = p1;
     }
 
-    driver.DrawString(TEXT_X, display::HEIGHT - ROW_H,
-                    "Graph going...", font, palette::TEXT);
+    std::array<char, 8> text_buf;
+    FixedCapStrBase<char> text{text_buf.data(), text_buf.size()};
+    
+    text.Append("DS: ");
+    display_scale.AppentToString(text);
+    driver.DrawString(TEXT_X, display::HEIGHT - ROW_H, text.Cstr(), font, palette::TEXT);
+
+    auto val = select_value(model_data, model_data->p1);
+    text.Clear();
+    text.Append("P1: ");
+    text.AppendFloat(val->Get());
+    driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - 2*ROW_H, text.Cstr(), font, palette::TEXT);
+
+    val = select_value(model_data, model_data->p2);
+    text.Clear();
+    text.Append("P2: ");
+    text.AppendFloat(val->Get());
+    driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - ROW_H, text.Cstr(), font, palette::TEXT);
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
-    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
+    auto& driver = DisplayFrom<display::BPP>(canvas);
 
     const auto win = scroll_window(GetSelectedItemIdx(), menu_items.size());
 
@@ -90,14 +113,14 @@ void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
 
 // NOTE: not used yet
 void OptionsMenu::Draw(const UiCanvasDescriptor &canvas) {
-    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
+    auto& driver = DisplayFrom<display::BPP>(canvas);
 
     // TODO: implement drawing
     (void)driver;
 }
 
 void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
-    auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
+    auto& driver = DisplayFrom<display::BPP>(canvas);
     
     // Header in the top-left corner
     driver.DrawString(TEXT_X, 4, isP1 ? "P1" : "P2", font, palette::TEXT);

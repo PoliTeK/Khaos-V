@@ -12,6 +12,8 @@ namespace khaos {
                  const sample_ring_t& sample_ring,
                 display::DisplayDriver& display);
 
+    param_t *select_value(ModelData *data, uint8_t index);
+
     class ModelListMenu : public daisy::AbstractMenu {
         private:
             ModelData *model_data;
@@ -66,7 +68,6 @@ namespace khaos {
 
             bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
             bool OnValueEncoderActivityChanged(bool is_currently_active) override;
-            bool OnEncoderTurned(uint16_t encoder_id, int16_t turns, uint16_t steps_per_revolution) override;
 
             /// Draws the menu.
             void Draw(const daisy::UiCanvasDescriptor& canvas) override;
@@ -105,6 +106,10 @@ namespace khaos {
         ModelData *model_data;
         const sample_ring_t *sample_ring;
 
+        param_t display_scale{
+            0.01, 1.0, 0.1, mapping_log, "x", 2, false
+        };
+
         enum class MenuState : uint8_t {
             NoMenu, // display chaotic model
             ShowingModelList,
@@ -120,9 +125,13 @@ namespace khaos {
 
         void OnFocusGained() override;
 
+        // Generic event for P1 and P2
+        bool OnEncoderTurned(uint16_t encoder_id, int16_t turns, uint16_t steps_per_revolution) override;
+
         bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
         bool OnMenuEncoderTurned(int16_t turns, uint16_t steps_per_revolution) override;
         bool OnValueEncoderActivityChanged(bool is_currently_active) override;
+        bool OnValueEncoderTurned(int16_t turns, uint16_t steps_per_revolution) override;
         
         void Draw(const daisy::UiCanvasDescriptor& canvas) override;
     };

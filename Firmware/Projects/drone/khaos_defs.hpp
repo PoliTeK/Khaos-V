@@ -41,7 +41,8 @@ namespace khaos {
     };
 
     using param_t = daisy::MappedFloatValue;
-    constexpr param_t::Mapping linear = param_t::Mapping::lin;
+    constexpr param_t::Mapping mapping_lin = param_t::Mapping::lin;
+    constexpr param_t::Mapping mapping_log = param_t::Mapping::log;
 
     using sample_ring_t = OverwriteRing<math::vec2f, SAMPLE_RING_SIZE>;
 
@@ -61,26 +62,26 @@ namespace khaos {
         struct {
             math::vec3f x0;
             param_t user_a{ROSSLER_A_MIN, ROSSLER_A_MAX, 0.2,
-                linear, "", 2, true};
+                mapping_lin, "", 2, true};
             param_t user_b{ROSSLER_B_MIN, ROSSLER_B_MAX, 0.2,
-                linear, "", 2, true};
+                mapping_lin, "", 2, true};
             param_t user_c{ROSSLER_C_MIN, ROSSLER_C_MAX, 5.7,
-                linear, "", 2, true};
+                mapping_lin, "", 2, true};
             float eff_a, eff_b, eff_c; // base+CV read from DAC callback
         } rossler;
 
         struct {
             math::vec3f x0;
-            param_t user_a{HALVORSEN_A_MIN, HALVORSEN_A_MAX, 1.89, linear, "", 2, true};
+            param_t user_a{HALVORSEN_A_MIN, HALVORSEN_A_MAX, 1.89, mapping_lin, "", 2, true};
             float eff_a;
         } halvorsen;
         
         struct {
             math::vec3f x0;
             param_t user_a{SPROTT_A_MIN, SPROTT_A_MAX, 2.07,
-                linear, "", 2, true};
+                mapping_lin, "", 2, true};
             param_t user_b{SPROTT_B_MIN, SPROTT_B_MAX, 1.79,
-                linear, "", 2,  true};
+                mapping_lin, "", 2,  true};
             float eff_a, eff_b;
         } sprott;
         

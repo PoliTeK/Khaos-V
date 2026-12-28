@@ -403,7 +403,7 @@ void khaos::output_dma_callback(uint16_t **out, size_t size) {
         math::Sprott{}, math::vec3f{1.0f, 1.0f, 1.0f},
         static_cast<float>(OUTPUT_SAMPLE_RATE), 1.0f);
     
-    static float cur_scale = ROSSLER_SCALE;
+    float cur_scale = ROSSLER_SCALE;
 
     // Consume the newest parameter snapshot if the writer published one
     bool got_new_data = model_data_reader.try_swap();
@@ -466,7 +466,8 @@ void khaos::output_dma_callback(uint16_t **out, size_t size) {
         out[1][i] = static_cast<uint16_t>(map_to_dac(y));
 
         if (sample_num++ % SAMPLE_DECIMATION == 0) {
-            sample_ring.push({x, y});
+            math::vec2f sample {x, y};
+            sample_ring.push(sample / 16.f);
         }
     }
 }

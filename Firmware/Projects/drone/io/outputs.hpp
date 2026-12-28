@@ -4,7 +4,6 @@
 #include "digipot/digipot.hpp"
 #include "display/display.hpp"
 #include "st7789/st7789_transport.h"
-#include "ui/UI.h"
 
 #include <array>
 

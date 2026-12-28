@@ -75,6 +75,11 @@ bool GraphPage::OnValueEncoderActivityChanged(bool is_currently_active) {
     return false;
 }
 
+bool GraphPage::OnValueEncoderTurned(int16_t turns, uint16_t steps_per_revolution) {
+    display_scale.Step(turns, false);
+    return true;
+}
+
 void GraphPage::OnFocusGained() { menu_state = MenuState::NoMenu; }
 
 ModelListMenu::ModelListMenu(ModelData *model_data) : model_data(model_data) {
@@ -264,7 +269,7 @@ param_t *select_value(ModelData *data, uint8_t index) {
     }
 }
 
-bool ParametersMenu::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t stepsPerRevolution) {
+bool GraphPage::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t stepsPerRevolution) {
     if (encoderID == io::Parameter1) {
         auto param = select_value(model_data, model_data->p1);
         param->Step(turns, true);
