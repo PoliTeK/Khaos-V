@@ -2,12 +2,12 @@ TARGET := sweep
 
 BUILD_DIR := build
 
-# The equations come from drone, so that the limits always refer to the code
-# that runs on the device.
+# The models and the oscillator come from drone, so that the limits always refer
+# to the code that runs on the device.
 DRONE_DIR := ../drone
 
-SOURCES := sweep.cpp $(DRONE_DIR)/math/models.cpp
-HEADERS := $(wildcard *.hpp $(DRONE_DIR)/math/*.hpp)
+SOURCES := sweep.cpp $(DRONE_DIR)/engine/oscillator.cpp
+HEADERS := $(wildcard $(addprefix $(DRONE_DIR)/,engine/*.hpp math/*.hpp models/*.hpp))
 
 CPP_FLAGS := -std=gnu++17 -Wall -Wextra -O2 -g -fopenmp
 
@@ -15,7 +15,7 @@ CPP_FLAGS := -std=gnu++17 -Wall -Wextra -O2 -g -fopenmp
 
 all: $(BUILD_DIR)/$(TARGET)
 
-# Explore each model and show where it diverges
+# Show where each model diverges, around its limits
 map: all
 	./$(BUILD_DIR)/$(TARGET) map
 

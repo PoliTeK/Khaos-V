@@ -3,7 +3,7 @@
 Finds and verifies the allowed parameter limits of the digital models used by
 `../drone`. It runs on the PC and needs `g++` with OpenMP.
 
-    make map      # explore each model and show where it diverges
+    make map      # show where each model diverges, around its limits
     make check    # verify the allowed limits; fails if any check fails
 
 To run a single model:
@@ -12,17 +12,19 @@ To run a single model:
 
 ## Checks
 
+- **Info:** the entry in `MODELS` is complete and its values make sense.
 - **No divergence** for any combination of the allowed parameters.
 - **No clipping:** the x and y outputs stay within [-1, 1] after scaling.
-- **Initial parameters** make the output move.
+- **Initial parameters** make both x and y move.
 
 Each run simulates 200 seconds of output at the sample rate and speed used by the
-firmware, using the equations in `../drone/math`.
+firmware, using the `Oscillator` class and the models of `../drone`.
 
 ## Changing a limit or adding a model
 
-Edit `models_under_test.hpp`, use `make map` to choose the limits, then run
-`make check`.
+Edit `../drone/models/model_list.hpp`, use `make map` to choose the limits, then
+run `make check`. The map goes 25% beyond the current limits of the first and last
+parameter; for a new model, start with wide limits and narrow them down.
 
 ## What it does not cover
 
