@@ -48,7 +48,9 @@ class Palette
 
     constexpr Palette() : entries_{} { Reset(); }
 
-    /** Restores the default colours. */
+    /// Restores the default colours
+    /// The default palette only contains 16 colours regardless of `Bpp`.
+    /// If `Bpp` == 8, the other colors have to be set separately.
     constexpr void Reset()
     {
         for(size_t i = 0; i < SIZE; i++)
@@ -116,7 +118,7 @@ class Palette
     /** All SIZE entries, for the pixel expander. */
     constexpr const Color565* Data() const { return entries_; }
 
-  private:
+    private:
     Color565 entries_[SIZE];
 };
 

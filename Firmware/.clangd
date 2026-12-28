@@ -12,7 +12,7 @@ Diagnostics:
   UnusedIncludes: Strict
   ClangTidy:
     Add: [bugprone-*, cert-*, modernize-*, performance-*]
-    Remove: [bugprone-easily-swappable-parameters, modernize-use-trailing-return-type]
+    Remove: [bugprone-easily-swappable-parameters, modernize-use-trailing-return-type, modernize-use-nodiscard]
 
 InlayHints:
   Enabled: true
