@@ -4,7 +4,6 @@
 // This file contains code specialized for the final revision of the project layout.
 // To prototype new code, use prototype/prototype.cpp
 
-#include <array>
 #include <atomic>
 #include <limits>
 
@@ -18,16 +17,9 @@
 #include "io/outputs.hpp"
 
 #include "app/patch.hpp"
-#include "engine/oscillator.hpp"
-#include "engine/snapshot.hpp"
-#include "models/model_list.hpp"
-
-#include "math/remap.hpp"
-#include "math/vecmath.hpp"
+#include "engine/engine.hpp"
 
 #include "menu/menu.hpp"
-
-#include "sync/TriBuf.hpp"
 
 using namespace daisy;
 using namespace khaos;
@@ -36,10 +28,6 @@ using namespace khaos;
 constexpr const char *LOG_LABEL = "[Khaos-V]";
 constexpr const char *LOG_ERROR = "ERROR";
 constexpr const char *LOG_OK    = "SUCCESS";
-
-/// Output scale of each model, in the same order as MODELS.
-/// TODO: replace with ModelInfo::normalization (the output is saturated with these)
-constexpr std::array<float, NUM_MODELS> OUTPUT_SCALE{300.0f, 150.0f, 400.0f};
 
 /* --- Definitions --------------------------------------------------------- */
 
@@ -67,17 +55,8 @@ static TimerHandle display_timer;
 /// State set by the user. Owner: main loop
 static PatchState patch;
 
-/// One for each model, so that each keeps its state while another one is selected.
-/// Owner: output_dma_callback (DAC callback)
-static std::array<Oscillator, NUM_MODELS> oscillators;
-
-/// Triple buffer used to hand parameter snapshots
-/// from the main loop to the DAC DMA callback
-static TriBuf<EngineSnapshot> snapshot_sync;
-static TriBuf<EngineSnapshot>::Writer snapshot_writer; // owner: main loop
-static TriBuf<EngineSnapshot>::Reader snapshot_reader; // owner: output_dma_callback (DAC callback)
-
-static sample_ring_t sample_ring;
+/// Runs the digital models. Shared by the main loop and output_dma_callback
+static Engine engine;
 
 static std::atomic_bool display_pending_refresh{false};
 static std::atomic_bool input_pending_refresh{false};
@@ -101,21 +80,13 @@ int main() {
 
     hw.PrintLine("%s Starting initialization...", LOG_LABEL);
 
-    // get_writer() and get_reader() must be called BEFORE any callback can run
-    // so that at most one "process" owns each handle
-    snapshot_writer = snapshot_sync.get_writer();
-    snapshot_reader = snapshot_sync.get_reader();
-
-    if(!snapshot_writer || !snapshot_reader){
-        hw.PrintLine("%s Failed to acquire TriBuf handles", LOG_ERROR);
-        goto halt; // no peripheral to stop yet
-    }
-
-    hw.PrintLine("%s Acquired snapshot handles", LOG_LABEL);
-
     // This must be done before the DAC callback can run
-    for (size_t i = 0; i < NUM_MODELS; i++) {
-        oscillators[i].init(MODELS[i], static_cast<float>(OUTPUT_SAMPLE_RATE), MODEL_SPEED);
+    hw.PrintLine("%s Engine initialization: ", LOG_LABEL);
+    if (engine.init()) {
+        hw.PrintLine("%s", LOG_OK);
+    } else {
+        hw.PrintLine("%s", LOG_ERROR);
+        goto halt; // no peripheral to stop yet
     }
 
     input.init_peripherals();
@@ -155,7 +126,7 @@ int main() {
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
     if (khaos::init_ui(ui_handle, ui_event_queue,
-         patch, sample_ring, output.display)) {
+         patch, engine.samples(), output.display)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);
@@ -176,7 +147,7 @@ int main() {
             // Encoder events go to the UI, which updates the patch
             const CvValues cv = normalize_cvs(input.read_inputs());
 
-            snapshot_writer.publish(patch.make_snapshot(cv));
+            engine.publish(patch.make_snapshot(cv));
 
             // TODO: re-enable when the digipots are connected
             // write_outputs(output, cv);
@@ -280,39 +251,5 @@ void display_refresh_callback(void *data) {
 }
 
 void khaos::output_dma_callback(uint16_t **out, size_t size) {
-    constexpr size_t UI_SAMPLES_PER_SECOND = 32;
-    constexpr size_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / UI_SAMPLES_PER_SECOND;
-
-    static uint32_t sample_num = 0;
-
-    // Consume the newest parameter snapshot if the writer published one
-    const bool got_new_data = snapshot_reader.try_swap();
-    const EngineSnapshot& snap = snapshot_reader.data();
-
-    Oscillator& oscillator = oscillators[snap.model];
-    const float scale = OUTPUT_SCALE[snap.model];
-
-    if (got_new_data) {
-        oscillator.set_params(snap.params);
-    }
-
-    // Generate output samples
-    for (size_t i = 0; i < size; i++) {
-        const math::vec3f state = oscillator.step();
-
-        // TODO: allow user to read .z()
-        // TODO: remap parameters to both CV and display resulutions
-        float x, y;
-        x = state.x() * scale;
-        y = state.y() * scale;
-
-        out[0][i] = static_cast<uint16_t>(map_to_dac(x));
-        out[1][i] = static_cast<uint16_t>(map_to_dac(y));
-
-        if (sample_num++ % SAMPLE_DECIMATION == 0) {
-            math::vec2f sample {x, y};
-            sample_ring.push(sample);
-        }
-    }
+    engine.process(out, size);
 }
-

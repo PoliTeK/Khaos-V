@@ -50,14 +50,14 @@ constexpr ScrollWindow scroll_window(uint8_t idx, size_t n, size_t item_count) {
 }
 
 void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
-    constexpr float DEFAULT_SCALING = 1/1024.f;
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
     std::array<vec2f, GRAPH_SAMPLE_COUNT> points; //not static because it's small
     sample_ring->snapshot_locked(points.data(), points.size());
 
     // TODO: remap to a small window so that there is space left for the text
-    auto scale = display_scale.Get() * DEFAULT_SCALING;
+    // Samples are already in [-1, 1]: this is only a zoom
+    auto scale = display_scale.Get();
     vec2f offset = {};
 
     auto point1 = map_to_screen(points[0], offset, scale);

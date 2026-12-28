@@ -99,8 +99,9 @@ namespace khaos {
         PatchState *patch;
         const sample_ring_t *sample_ring;
 
+        /// Zoom of the graph: at 1, the full output range fits the screen
         param_t display_scale{
-            1 / 64.f, 1 / 16.f, 1 / 32.f, mapping_log, "", 3, false
+            0.5f, 2.0f, 1.0f, mapping_log, "", 2, false
         };
 
         enum class MenuState : uint8_t {
