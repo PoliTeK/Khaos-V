@@ -113,7 +113,7 @@ namespace math {
             return res;
         }
 
-        vec operator-(vec that) {
+        vec operator-(vec that) const {
             return operator+(-that);
         }
 
