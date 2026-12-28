@@ -40,7 +40,13 @@ I2CResult OutputHandles::write_digipot_cached(digipot::Wiper wiper, float normal
 }
 
 OutputHandles::Result OutputHandles::init_peripherals() {
-    static std::array<std::array<uint16_t, OUTPUT_BUFFER_SIZE>, 2> output_buf;
+    // Read by the DMA, so it must be in non-cached memory
+    static std::array<std::array<uint16_t, OUTPUT_BUFFER_SIZE>, 2> DMA_BUFFER_MEM_SECTION output_buf;
+
+    // This memory section is not zeroed at startup
+    for (auto& channel : output_buf) {
+        channel.fill(0);
+    }
 
     // --- DAC configuration ---
     DacHandle::Config dac_config;
