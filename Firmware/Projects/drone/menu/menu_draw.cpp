@@ -78,34 +78,22 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     display_scale.AppentToString(text);
     driver.DrawString(TEXT_X, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
 
-    auto val = select_value(model_data, model_data->p1);
+    const ModelInfo &model = MODELS[patch->digital_model];
+    const DigitalPatch &digital = patch->digital[patch->digital_model];
+
     text.Clear();
     text.Append("P1: ");
-    text.AppendFloat(val->Get());
+    text.AppendFloat(digital.base[digital.p1]);
     driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - 2*ROW_H, text.Cstr(), font_small, palette::TEXT);
 
-    val = select_value(model_data, model_data->p2);
-    text.Clear();
-    text.Append("P2: ");
-    text.AppendFloat(val->Get());
-    driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
-
-    text.Clear();
-    switch (model_data->selected_digital_model) {
-        case DigitalModelId::Rossler:
-            text.Append("Rossler");
-            break;
-        case DigitalModelId::Halvorsen:
-            text.Append("Halvorsen");
-            break;
-        case DigitalModelId::Sprott:
-            text.Append("Sprott");
-            break;
-        default:
-            text.Append("No model");
-            break;
+    if (digital.p2 != NO_PARAM) {
+        text.Clear();
+        text.Append("P2: ");
+        text.AppendFloat(digital.base[digital.p2]);
+        driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
     }
-    driver.DrawString(TEXT_X + display::WIDTH/2, 2*ROW_H, text.Cstr(), font_small, palette::TEXT);
+
+    driver.DrawString(TEXT_X + display::WIDTH/2, 2*ROW_H, model.name, font_small, palette::TEXT);
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
@@ -150,7 +138,7 @@ void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
     constexpr int16_t FIRST_ROW_Y = 32;
 
     // Scroll window computed on the ACTIVE item count (1, 2 or 3),
-    // not on the array capacity PARAM_ITEM_COUNT.
+    // not on the array capacity ITEM_COUNT.
     const auto win = scroll_window(GetSelectedItemIdx(), active_items, ITEM_COUNT);
     for (uint8_t r = 0; r < win.visible; r++) {
         driver.DrawString(TEXT_X, FIRST_ROW_Y + r * ROW_H,

@@ -15,7 +15,7 @@ using namespace khaos;
 
 /* --- Settings ------------------------------------------------------------ */
 
-// Same as the firmware (OUTPUT_SAMPLE_RATE and freq_mult in drone)
+// Same as the firmware (OUTPUT_SAMPLE_RATE and MODEL_SPEED in drone/khaos_defs.hpp)
 constexpr float SAMPLE_RATE = 2048.0f;
 constexpr float SPEED = 3.0f;
 

@@ -14,21 +14,21 @@ static ModelListMenu model_list_menu{nullptr};
 static ParametersMenu parameters_menu_P1{nullptr, true};
 static ParametersMenu parameters_menu_P2{nullptr, false};
 
-bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data,
+bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
                     const sample_ring_t &sample_ring, 
                     display::DisplayDriver& display) {
     // ensure this wasn't initialized already
-    if (graph_page.model_data != nullptr) {
+    if (graph_page.patch != nullptr) {
         return false;
     }
 
-    graph_page.model_data = &data;
+    graph_page.patch = &patch;
     graph_page.sample_ring = &sample_ring;
 
-    model_list_menu.model_data = &data;
+    model_list_menu.patch = &patch;
 
-    parameters_menu_P1.model_data = &data;
-    parameters_menu_P2.model_data = &data;
+    parameters_menu_P1.patch = &patch;
+    parameters_menu_P2.patch = &patch;
 
     // The display timer sets the refresh rate (see DISPLAY_REFRESH_RATE), so the
     // canvas must not add its own minimum time between frames.
@@ -51,8 +51,8 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data,
     return true;
 }
 
-GraphPage::GraphPage(ModelData *data_ref, const sample_ring_t *sample_ring)
-    : model_data(data_ref)
+GraphPage::GraphPage(PatchState *patch, const sample_ring_t *sample_ring)
+    : patch(patch)
     , sample_ring(sample_ring)
  {}
 
@@ -84,47 +84,20 @@ bool GraphPage::OnValueEncoderTurned(int16_t turns, uint16_t steps_per_revolutio
 
 void GraphPage::OnFocusGained() { menu_state = MenuState::NoMenu; }
 
-ModelListMenu::ModelListMenu(ModelData *model_data) : model_data(model_data) {
-    // Place your chaotic models here
-    menu_items[0].text = "Rossler";
-    menu_items[0].type = daisy::AbstractMenu::ItemType::openUiPageItem;
-    menu_items[0].asOpenUiPageItem.pageToOpen = &parameters_menu_P1;
-
-    menu_items[1].text = "Halvorsen";
-    menu_items[1].type = daisy::AbstractMenu::ItemType::openUiPageItem;
-    menu_items[1].asOpenUiPageItem.pageToOpen = &parameters_menu_P1;
-
-    menu_items[2].text = "Sprott";
-    menu_items[2].type = daisy::AbstractMenu::ItemType::openUiPageItem;
-    menu_items[2].asOpenUiPageItem.pageToOpen = &parameters_menu_P1;
+ModelListMenu::ModelListMenu(PatchState *patch) : patch(patch) {
+    for (size_t i = 0; i < NUM_MODELS; i++) {
+        menu_items[i].text = MODELS[i].name;
+        menu_items[i].type = daisy::AbstractMenu::ItemType::openUiPageItem;
+        menu_items[i].asOpenUiPageItem.pageToOpen = &parameters_menu_P1;
+    }
 
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);
 }
 
 bool ModelListMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
-    // TODO: select digital model under cursor
-
-    if (is_currently_active && model_data) {
-        auto selected_idx = GetSelectedItemIdx();
-
-        model_data->selected_model_type = ModelType::Digital;
-
-        switch (selected_idx) {
-        case 0: {
-            model_data->selected_digital_model = DigitalModelId::Rossler;
-            break;
-        }
-        case 1: {
-            model_data->selected_digital_model = DigitalModelId::Halvorsen;
-            break;
-        }
-        case 2: {
-            model_data->selected_digital_model = DigitalModelId::Sprott;
-            break;
-        }
-        default:
-            break;
-        }
+    if (is_currently_active && patch) {
+        patch->model_type = ModelType::Digital;
+        patch->digital_model = GetSelectedItemIdx();
 
         // Call proper item function: AbstractMenu already implements the correct
         // functionality for us, so we manually invoke OnOkayButton
@@ -150,35 +123,25 @@ bool ModelListMenu::OnValueEncoderActivityChanged(bool is_currently_active) {
 
 void param_select(void *context);
 
-ParametersMenu::ParametersMenu(ModelData *model_data, bool isP1)
-    : model_data(model_data), isP1(isP1) {
-    // TODO: Define value_items array
-}
+ParametersMenu::ParametersMenu(PatchState *patch, bool isP1)
+    : patch(patch), isP1(isP1) {}
 
 void param_select(void *context) {
-    auto &menu= *static_cast<ParametersMenu*>(context);
+    auto &menu = *static_cast<ParametersMenu*>(context);
     auto &ui = *menu.GetParentUI();
+    auto &patch = *menu.GetPatch();
 
-    auto selected = menu.GetSelectedItemIdx();
+    const Knob knob = menu.IsP1() ? Knob::P1 : Knob::P2;
 
-    if (menu.IsP1()) {
-        menu.GetModelData()->p1 = selected;
-
-        // TODO: inject the number of model parameters from the outside instead
-        // of hardcoding the model!
-
-        // halvorsen only has one parameter, so skip page P2
-        if (menu.GetModelData()->selected_digital_model == DigitalModelId::Halvorsen)
-            return;
-
-        ui.OpenPage(parameters_menu_P2);
-    } else {
+    if (!patch.assign_param(knob, menu.GetSelectedItemIdx())) {
         // P2 and P1 cannot reference the same model parameter
-        if (menu.GetModelData()->p1 == selected) {
-            // TODO: optionally give an info message about this situation
-            return;
-        }
-        menu.GetModelData()->p2 = selected;
+        // TODO: optionally give an info message about this situation
+        return;
+    }
+
+    // With only one parameter there is nothing left for P2
+    if (menu.IsP1() && MODELS[patch.digital_model].num_params > 1) {
+        ui.OpenPage(parameters_menu_P2);
     }
 
     ui.ClosePage(menu);
@@ -188,92 +151,38 @@ bool ParametersMenu::IsP1() const {
     return isP1;
 }
 
-ModelData *ParametersMenu::GetModelData() {
-    return model_data;
+PatchState *ParametersMenu::GetPatch() {
+    return patch;
 }
 
 void ParametersMenu::OnShow() {
-    // Initialize with the maximum number of parameters
-    // Rember that PARAM_ITEM_COUNT (set in param_ranges.hpp)
-    // sets the maximum value!
+    const ModelInfo &model = MODELS[patch->digital_model];
+    active_items = model.num_params;
 
-    // TODO: make this extensible!
-    int param_count;
-    switch (model_data->selected_digital_model) {
-        case DigitalModelId::Rossler: {
-            param_count = 3;
-            break;
-        }
-        case DigitalModelId::Halvorsen: {
-            param_count = 1;
-            break;
-        }
-        case DigitalModelId::Sprott: {
-            param_count = 2;
-            break;
-        }
-        default: {
-            param_count = 0;
-            break;
-        }
+    for (size_t i = 0; i < model.num_params; i++) {
+        menu_items[i].text = model.params[i].name;
+        menu_items[i].type = AbstractMenu::ItemType::callbackFunctionItem;
+        menu_items[i].asCallbackFunctionItem.callbackFunction = param_select;
+        menu_items[i].asCallbackFunctionItem.context = this;
     }
 
-    // Initialize all three; the correct size is passed later to Init
-    menu_items[0].text = "a";
-    menu_items[1].text = "b";
-    menu_items[2].text = "c";
-
-    for (auto & menu_item : menu_items) {
-        menu_item.type = AbstractMenu::ItemType::callbackFunctionItem;
-        menu_item.asCallbackFunctionItem.callbackFunction = param_select;
-        menu_item.asCallbackFunctionItem.context = this;
-    }
-
-    Init(menu_items.data(), param_count,
+    Init(menu_items.data(), active_items,
             Orientation::upDownSelectLeftRightModify, true);
-
-}
-
-param_t *khaos::select_value(ModelData *data, uint8_t index) {
-    switch (data->selected_digital_model) {
-        case khaos::DigitalModelId::Rossler: {
-            switch (index) {
-                case 0: return &data->rossler.user_a;
-                case 1: return &data->rossler.user_b;
-                case 2: return &data->rossler.user_c;
-                default: return &data->rossler.user_a;
-            }
-        }
-
-        case khaos::DigitalModelId::Halvorsen:
-            return &data->halvorsen.user_a;
-
-        case khaos::DigitalModelId::Sprott:
-            switch (index) {
-                case 0: return &data->sprott.user_a;
-                case 1: return &data->sprott.user_b;
-                default: return &data->sprott.user_a;
-            }
-
-        default: return &data->rossler.user_a;
-    }
 }
 
 bool GraphPage::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t stepsPerRevolution) {
     if (encoderID == io::Parameter1) {
-        auto param = select_value(model_data, model_data->p1);
-        param->Step(turns, true);
+        patch->turn_knob(Knob::P1, turns);
         return true;
     } else if (encoderID == io::Parameter2) {
-        auto param = select_value(model_data, model_data->p2);
-        param->Step(turns, true);
+        patch->turn_knob(Knob::P2, turns);
         return true;
     }
     return false;
 }
 
 bool ParametersMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
-    if (is_currently_active && model_data) {
+    if (is_currently_active && patch) {
         static_cast<AbstractMenu*>(this)->OnOkayButton(1, false);
     }
     return true;

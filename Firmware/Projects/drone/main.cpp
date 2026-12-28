@@ -4,7 +4,6 @@
 // This file contains code specialized for the final revision of the project layout.
 // To prototype new code, use prototype/prototype.cpp
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <limits>
@@ -18,18 +17,17 @@
 #include "io/inputs.hpp"
 #include "io/outputs.hpp"
 
-#include "math/vecmath.hpp"
+#include "app/patch.hpp"
+#include "engine/oscillator.hpp"
+#include "engine/snapshot.hpp"
+#include "models/model_list.hpp"
 
-// Chaotic models
-#include "math/chaos_osc.hpp"
-#include "math/models.hpp"
 #include "math/remap.hpp"
+#include "math/vecmath.hpp"
 
 #include "menu/menu.hpp"
 
 #include "sync/TriBuf.hpp"
-
-#include "param_ranges.hpp"
 
 using namespace daisy;
 using namespace khaos;
@@ -39,6 +37,10 @@ constexpr const char *LOG_LABEL = "[Khaos-V]";
 constexpr const char *LOG_ERROR = "ERROR";
 constexpr const char *LOG_OK    = "SUCCESS";
 
+/// Output scale of each model, in the same order as MODELS.
+/// TODO: replace with ModelInfo::normalization (the output is saturated with these)
+constexpr std::array<float, NUM_MODELS> OUTPUT_SCALE{300.0f, 150.0f, 400.0f};
+
 /* --- Definitions --------------------------------------------------------- */
 
 /// @brief Initializes timers
@@ -47,11 +49,13 @@ void init_timers();
 void input_timer_callback(void *data);
 void display_refresh_callback(void *data);
 
-void process_inputs(const io::RawInputData& in);
+/// Converts the raw ADC readings to the range [0, 1]
+CvValues normalize_cvs(const io::RawInputData& in);
 
-// NOTE: this function is blocking!
-// If the digipots are not connected, this will stall forever
-void write_outputs(I2CHandle &i2c_handle);
+/// Sends the parameters of the analog models to the digipots.
+/// NOTE: this function is blocking!
+/// If the digipots are not connected, every write waits for the I2C timeout.
+void write_outputs(io::OutputHandles& output, const CvValues& cv);
 
 /* --- Global variables ---------------------------------------------------- */
 
@@ -60,11 +64,18 @@ static TimerHandle input_timer;
 /// TIM4: 16-bit timer
 static TimerHandle display_timer;
 
+/// State set by the user. Owner: main loop
+static PatchState patch;
+
+/// One for each model, so that each keeps its state while another one is selected.
+/// Owner: output_dma_callback (DAC callback)
+static std::array<Oscillator, NUM_MODELS> oscillators;
+
 /// Triple buffer used to hand parameter snapshots
 /// from the main loop to the DAC DMA callback
-static TriBuf<ModelData> model_data_sync;
-static TriBuf<ModelData>::Writer model_data_writer; // owner: main loop
-static TriBuf<ModelData>::Reader model_data_reader; // owner: output_dma_callback (DAC callback)
+static TriBuf<EngineSnapshot> snapshot_sync;
+static TriBuf<EngineSnapshot>::Writer snapshot_writer; // owner: main loop
+static TriBuf<EngineSnapshot>::Reader snapshot_reader; // owner: output_dma_callback (DAC callback)
 
 static sample_ring_t sample_ring;
 
@@ -92,15 +103,20 @@ int main() {
 
     // get_writer() and get_reader() must be called BEFORE any callback can run
     // so that at most one "process" owns each handle
-    model_data_writer = model_data_sync.get_writer();
-    model_data_reader = model_data_sync.get_reader();
+    snapshot_writer = snapshot_sync.get_writer();
+    snapshot_reader = snapshot_sync.get_reader();
 
-    if(!model_data_writer || !model_data_reader){
+    if(!snapshot_writer || !snapshot_reader){
         hw.PrintLine("%s Failed to acquire TriBuf handles", LOG_ERROR);
         goto halt; // no peripheral to stop yet
     }
 
-    hw.PrintLine("%s Acquired model data handles", LOG_LABEL);
+    hw.PrintLine("%s Acquired snapshot handles", LOG_LABEL);
+
+    // This must be done before the DAC callback can run
+    for (size_t i = 0; i < NUM_MODELS; i++) {
+        oscillators[i].init(MODELS[i], static_cast<float>(OUTPUT_SAMPLE_RATE), MODEL_SPEED);
+    }
 
     input.init_peripherals();
     init_timers();
@@ -139,7 +155,7 @@ int main() {
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
     if (khaos::init_ui(ui_handle, ui_event_queue,
-         model_data_writer.data(), sample_ring, output.display)) {
+         patch, sample_ring, output.display)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);
@@ -157,12 +173,13 @@ int main() {
     while (true) {
         // Process input data if new data is available
         if (input_pending_refresh.exchange(false, std::memory_order_acquire)) {
-            process_inputs(input.read_inputs());
+            // Encoder events go to the UI, which updates the patch
+            const CvValues cv = normalize_cvs(input.read_inputs());
+
+            snapshot_writer.publish(patch.make_snapshot(cv));
 
             // TODO: re-enable when the digipots are connected
-            // write_outputs(i2c_handle);
-
-            model_data_writer.swap();
+            // write_outputs(output, cv);
         }
 
         // Update UI and refresh display
@@ -235,138 +252,20 @@ void init_timers() {
 
 /* --- Input processing (main-loop context only) --------------------------- */
 
-/**
- *  Transforms raw input data (encoder deltas + CVs) into model parameters.
- * 
- *  - Encoders 0/1 set the USER BASE of the active model parameters;
- *  - CVs 0/1 add a modulation on top of the base (base + CV contribution);
- *  - The resulting EFFECTIVE values are published through the TriBuf snapshot
- *    and consumed by the DAC callback or by the digipots via I2C.
- * 
- *  Called ONLY from the main-loop context (input timer -> pending_refresh).
- */
-void process_inputs(const io::RawInputData& in) {
-    if (!model_data_writer) {
-        return;
-    }
-
-    auto& model_data = model_data_writer.data();
-
-    constexpr auto ENC_P1 = static_cast<size_t>(io::InputId::Parameter1);
-    constexpr auto ENC_P2 = static_cast<size_t>(io::InputId::Parameter2);
-
-    /* ---- 1. Encoder deltas (raw ticks + fractional turns)---- */
-    int32_t ticks_p1 = in.encoder_increments[ENC_P1];
-    int32_t ticks_p2 = in.encoder_increments[ENC_P2];
-
-    // Fractional turns, for the analog wipers [0,1]
-    float da = static_cast<float>(ticks_p1)/io::ROTARY_ENCODER_RANGE_TICKS;
-    float db = static_cast<float>(ticks_p2)/io::ROTARY_ENCODER_RANGE_TICKS;
-
-    /* ---- 2. Normalized CVs [0, 1] ---- */
-    float cv0 = static_cast<float>(in.cvs[ENC_P1]) / std::numeric_limits<uint16_t>::max();
-    float cv1 = static_cast<float>(in.cvs[ENC_P2]) / std::numeric_limits<uint16_t>::max();
-    model_data.cv[ENC_P1] = cv0;
-    model_data.cv[ENC_P2] = cv1;
-
-    /* ---- 3. Build the snapshot with EFFECTIVE values (base + CV) ---- */
-    // TODO: get these from the UI
-    // model_data.selected_model_type = previous_data.selected_model_type;
-    // model_data.selected_digital_model = previous_data.selected_digital_model;
-
-    switch (model_data.selected_model_type) {
-        case ModelType::Analog1: {
-            auto& p = model_data.analog1; // p IS model_data.analog1
-            
-            // Base: modified only by the encoder
-            p.base_a = std::clamp(p.base_a + da, 0.0f, 1.0f);
-            p.base_b = std::clamp(p.base_b + db, 0.0f, 1.0f);
-
-            // Effective value = encoder base + CV contribution, clamped
-            p.user_a = std::clamp(p.base_a + CV_DEPTH * cv0, 0.0f, 1.0f);
-            p.user_b = std::clamp(p.base_b + CV_DEPTH * cv1, 0.0f, 1.0f);
-
-            break;
-        }
-        case ModelType::Analog2: {
-            auto& p = model_data.analog2;
-
-            // Base: modified only by the encoder
-            p.base_a = std::clamp(p.base_a + da, 0.0f, 1.0f);
-            p.base_b = std::clamp(p.base_b + db, 0.0f, 1.0f);
-
-            // Effective value = encoder base + CV contribution, clamped
-            p.user_a = std::clamp(p.base_a + CV_DEPTH * cv0, 0.0f, 1.0f);
-            p.user_b = std::clamp(p.base_b + CV_DEPTH * cv1, 0.0f, 1.0f);
-            
-            break;
-        }
-        case ModelType::Digital:{
-            // The encoder base lives inside the param_t (MappedFloatValue):
-            // Step() applies the delta AND clamps to the range by itself.
-            // p1/p2 remap encoder -> parameter as chosen in the ParametersMenu
-            
-            switch (model_data.selected_digital_model) {
-                case DigitalModelId::Rossler: {
-                    auto& p = model_data.rossler;
-
-                    p.eff_a = std::clamp(
-                        p.user_a.Get() + CV_DEPTH * cv0 * (ROSSLER_A_MAX - ROSSLER_A_MIN),
-                        ROSSLER_A_MIN, ROSSLER_A_MAX
-                    );
-                    p.eff_b = std::clamp(
-                        p.user_b.Get() + CV_DEPTH * cv1 * (ROSSLER_B_MAX - ROSSLER_B_MIN),
-                        ROSSLER_B_MIN, ROSSLER_B_MAX
-                    );
-                    p.eff_c = std::clamp(
-                        p.user_c.Get(), ROSSLER_C_MIN, ROSSLER_C_MAX
-                    );
-                    // .Get() because a MappedFloatValue not a float itself
-                    break;
-                }
-
-                case DigitalModelId::Halvorsen: {
-                    auto& p = model_data.halvorsen;
-                    
-                    p.eff_a = std::clamp(
-                        p.user_a.Get() + CV_DEPTH * cv0 * (HALVORSEN_A_MAX - HALVORSEN_A_MIN),
-                         HALVORSEN_A_MIN, HALVORSEN_A_MAX
-                    );
-
-                    break;
-                }
-
-                // TODO: add possibility to change parameter C
-                case DigitalModelId::Sprott: {
-                    auto& p = model_data.sprott;
-                    
-                    p.eff_a = std::clamp(
-                        p.user_a.Get() + CV_DEPTH * cv0 * (SPROTT_A_MAX - SPROTT_A_MIN),
-                        SPROTT_A_MIN, SPROTT_A_MAX
-                    );
-                    p.eff_b = std::clamp(
-                        p.user_b.Get() + CV_DEPTH * cv1 * (SPROTT_B_MAX - SPROTT_B_MIN),
-                        SPROTT_B_MIN, SPROTT_B_MAX
-                    );
-
-                    break;
-                }
-                default: break;
-            }
-            break;
-        }
-        default: break;
-    }
+CvValues normalize_cvs(const io::RawInputData& in) {
+    constexpr float MAX = std::numeric_limits<uint16_t>::max();
+    return {in.cvs[0] / MAX, in.cvs[1] / MAX};
 }
 
-void write_outputs(io::OutputHandles& output) {
-    auto& model_data = model_data_writer.data();
+void write_outputs(io::OutputHandles& output, const CvValues& cv) {
+    const AnalogPatch analog1 = patch.make_analog_values(ModelType::Analog1, cv);
+    const AnalogPatch analog2 = patch.make_analog_values(ModelType::Analog2, cv);
 
-    // Digipot writes (blocking I2C is fine here: main context, 20 Hz, cached)
-    output.write_digipot_cached(digipot::Wiper::Wiper0, model_data.analog1.user_a);
-    output.write_digipot_cached(digipot::Wiper::Wiper1, model_data.analog1.user_b);
-    output.write_digipot_cached(digipot::Wiper::Wiper2, model_data.analog2.user_a);
-    output.write_digipot_cached(digipot::Wiper::Wiper3, model_data.analog2.user_b);
+    // Digipot writes (blocking I2C is fine here: main context, cached)
+    output.write_digipot_cached(digipot::Wiper::Wiper0, analog1.a);
+    output.write_digipot_cached(digipot::Wiper::Wiper1, analog1.b);
+    output.write_digipot_cached(digipot::Wiper::Wiper2, analog2.a);
+    output.write_digipot_cached(digipot::Wiper::Wiper3, analog2.b);
 }
 
 
@@ -384,79 +283,28 @@ void khaos::output_dma_callback(uint16_t **out, size_t size) {
     constexpr size_t UI_SAMPLES_PER_SECOND = 32;
     constexpr size_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / UI_SAMPLES_PER_SECOND;
 
-    static float freq_mult = 3.0f;
     static uint32_t sample_num = 0;
 
-    static ChaosOsc<math::Rossler> rossler(
-        math::Rossler{}, math::vec3f{1.0f, 1.0f, 1.0f},
-        static_cast<float>(OUTPUT_SAMPLE_RATE), freq_mult);
-
-    static ChaosOsc<math::Halvorsen> halvorsen(
-        math::Halvorsen{}, math::vec3f{1.0f, 1.0f, 1.0f},
-        static_cast<float>(OUTPUT_SAMPLE_RATE), freq_mult);
-
-    static ChaosOsc<math::Sprott> sprott(
-        math::Sprott{}, math::vec3f{1.0f, 1.0f, 1.0f},
-        static_cast<float>(OUTPUT_SAMPLE_RATE), freq_mult);
-    
-    float cur_scale = ROSSLER_SCALE;
-
     // Consume the newest parameter snapshot if the writer published one
-    bool got_new_data = model_data_reader.try_swap();
-    const ModelData& snap = model_data_reader.data();
+    const bool got_new_data = snapshot_reader.try_swap();
+    const EngineSnapshot& snap = snapshot_reader.data();
 
-    if (got_new_data) {        
-        switch (snap.selected_digital_model) {
-            case DigitalModelId::Rossler: {
-                rossler.get_model().a = snap.rossler.user_a;
-                rossler.get_model().b = snap.rossler.user_b;
-                rossler.get_model().c = snap.rossler.user_c;
-                cur_scale = ROSSLER_SCALE;
-                break;
-            }
-            case DigitalModelId::Halvorsen:{
-                halvorsen.get_model().a = snap.halvorsen.user_a;
-                cur_scale = HALVORSEN_SCALE;
-                break;
-            }
-            case DigitalModelId::Sprott:{
-                sprott.get_model().a = snap.sprott.user_a;
-                sprott.get_model().b = snap.sprott.user_b;
-                cur_scale = SPROTT_SCALE;
-                break;
-            }
-            default: break;
-        }
+    Oscillator& oscillator = oscillators[snap.model];
+    const float scale = OUTPUT_SCALE[snap.model];
+
+    if (got_new_data) {
+        oscillator.set_params(snap.params);
     }
 
     // Generate output samples
     for (size_t i = 0; i < size; i++) {
-        math::vec3f state;
-
-        switch (snap.selected_digital_model) {
-            case DigitalModelId::Rossler: {
-                state = rossler.step(); 
-                break;
-            }
-            case DigitalModelId::Halvorsen: {
-                state = halvorsen.step(); 
-                break;
-            }
-            case DigitalModelId::Sprott: {
-                state = sprott.step(); 
-                break;
-            }
-            default: {
-                state = math::vec3f{}; 
-                break;
-            }
-        }
+        const math::vec3f state = oscillator.step();
 
         // TODO: allow user to read .z()
         // TODO: remap parameters to both CV and display resulutions
         float x, y;
-        x = state.x() * cur_scale;
-        y = state.y() * cur_scale;
+        x = state.x() * scale;
+        y = state.y() * scale;
 
         out[0][i] = static_cast<uint16_t>(map_to_dac(x));
         out[1][i] = static_cast<uint16_t>(map_to_dac(y));

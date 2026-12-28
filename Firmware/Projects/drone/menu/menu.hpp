@@ -3,32 +3,29 @@
 #include <array>
 
 #include <daisy.h>
+#include "../app/patch.hpp"
 #include "../khaos_defs.hpp"
 #include "../io/display/display.hpp" 
 
 namespace khaos {
-    /// Initializes the UI and provides it with a reference to the model parameters.
-    bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, ModelData& data,
+    /// Initializes the UI. `patch` is the state that the UI displays and modifies.
+    bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, PatchState& patch,
                  const sample_ring_t& sample_ring,
                 display::DisplayDriver& display);
 
-    param_t *select_value(ModelData *data, uint8_t index);
-
     class ModelListMenu : public daisy::AbstractMenu {
         private:
-            ModelData *model_data;
+            PatchState *patch;
 
             friend decltype(init_ui) init_ui;
 
         public:
-            // Items number in ModelListMenu
-            // TODO: fare attenzione che ITEM_COUNT sia corretto...
-            static constexpr size_t ITEM_COUNT = 3;
+            static constexpr size_t ITEM_COUNT = NUM_MODELS;
 
             std::array<daisy::AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
 
             /// Default initialization for the model list menu.
-            ModelListMenu(ModelData*);
+            ModelListMenu(PatchState*);
 
             bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
             bool OnValueEncoderActivityChanged(bool is_currently_active) override;
@@ -39,31 +36,26 @@ namespace khaos {
 
     class ParametersMenu : public daisy::AbstractMenu {
         private:
-            ModelData *model_data;
+            PatchState *patch;
 
             // true if P1, false if P2
             bool isP1;
 
-            /// Number of menu items actually active in OnShow() (1, 2 or 3),
-            /// NOT the array capacity PARAM_ITEM_COUNT. Used by Draw().
+            /// Number of parameters of the current model, set in OnShow().
+            /// NOT the array capacity ITEM_COUNT. Used by Draw().
             uint8_t active_items = 0;
             
             friend decltype(init_ui) init_ui;
 
         public:
-            /*
-                Maximum value of items configurable on the encoders
-                by Parameters Menu P1 and P2,
-                plus the Confirm button
-            */
-            constexpr static size_t ITEM_COUNT = 4;
-            
+            constexpr static size_t ITEM_COUNT = MAX_PARAMS;
+
             std::array<AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
 
-            ParametersMenu(ModelData *model_data, bool isP1);
+            ParametersMenu(PatchState *patch, bool isP1);
 
             [[nodiscard]] bool IsP1() const;
-            ModelData *GetModelData();
+            PatchState *GetPatch();
 
             // Sets the parameters dinamically based on the model chosen
             void OnShow() override;
@@ -103,11 +95,8 @@ namespace khaos {
      */
     class GraphPage : public daisy::UiPage {
     private:
-        /**
-         *  Information about both running and suspended models,
-         *  shared with other components.
-         */
-        ModelData *model_data;
+        /// State of all models, both running and suspended.
+        PatchState *patch;
         const sample_ring_t *sample_ring;
 
         param_t display_scale{
@@ -123,7 +112,7 @@ namespace khaos {
         friend decltype(init_ui) init_ui;
 
     public:
-        GraphPage(ModelData*, const sample_ring_t*);
+        GraphPage(PatchState*, const sample_ring_t*);
 
         MenuState get_menu_state();
 

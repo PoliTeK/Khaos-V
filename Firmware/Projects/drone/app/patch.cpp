@@ -34,7 +34,7 @@ PatchState::PatchState() {
 }
 
 void turn_knob(PatchState &patch, Knob knob, int ticks) {
-    const float amount = static_cast<float>(ticks);
+    const auto amount = static_cast<float>(ticks);
 
     if (patch.model_type == ModelType::Digital) {
         DigitalPatch &digital = patch.digital[patch.digital_model];
