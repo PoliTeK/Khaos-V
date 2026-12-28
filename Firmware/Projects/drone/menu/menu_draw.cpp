@@ -72,9 +72,8 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
         point1 = point2;
     }
 
-    std::array<char, 16> text_buf;
-    FixedCapStrBase<char> text{text_buf.data(), text_buf.size()};
-    
+    FixedCapStr<16> text;
+
     text.Append("DS: ");
     display_scale.AppentToString(text);
     driver.DrawString(TEXT_X, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
