@@ -12,7 +12,8 @@ namespace khaos {
     constexpr size_t SAMPLE_RING_SIZE = GRAPH_SAMPLE_COUNT * 2;
     
     /// Refresh rate of the screen.
-    constexpr uint32_t DISPLAY_REFRESH_RATE = 15; // per second
+    /// Sending a frame takes about 75 ms, so more than 13 would drop frames.
+    constexpr uint32_t DISPLAY_REFRESH_RATE = 12; // per second
     
     constexpr uint32_t INPUT_SAMPLE_RATE = 200; // per second
 

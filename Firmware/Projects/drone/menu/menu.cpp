@@ -30,7 +30,9 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, ModelData &data,
     parameters_menu_P1.model_data = &data;
     parameters_menu_P2.model_data = &data;
 
-    canvas_descriptor = st7789::MakeUiCanvas(display);
+    // The display timer sets the refresh rate (see DISPLAY_REFRESH_RATE), so the
+    // canvas must not add its own minimum time between frames.
+    canvas_descriptor = st7789::MakeUiCanvas(display, 0, 0);
 
     // okBttnId and cancelBttnId are unused because we use the
     // encoder swithces instead of buttons, generating
