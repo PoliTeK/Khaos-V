@@ -1,5 +1,6 @@
 #include "menu.hpp"
 #include "../math/remap.hpp"
+#include "palette.hpp"
 #include "st7789/font.h"
 #include "st7789/st7789_ui.h"
 
@@ -10,12 +11,10 @@ using namespace khaos;
 using namespace st7789;
 using namespace math;
 
-// TODO: parametrize COLOR for OptionsMenu instead of "pal::WHITE"
-
 constexpr uint16_t ROW_H = 24; // menu row: font height+margin
 constexpr uint16_t TEXT_X = 8; // left text margin
 
-FontDef font = Font_11x18;
+static FontDef font = Font_11x18;
 
 // Map normalized coordinates (x, y in [-1, 1]) to screen coordinates
 // (x in [0, WIDTH-1] and y [0, HEIGHT-1]), flipping y as well.
@@ -59,13 +58,13 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
         auto p2 = map_to_screen(points[i+1]);
 
         driver.DrawLine(p1.x(), p1.y(), p2.x(), p2.y(),
-                        pal::WHITE);
+                        palette::TEXT);
 
         p2 = p1;
     }
 
     driver.DrawString(TEXT_X, display::HEIGHT - ROW_H,
-                    "Graph going...", font, pal::WHITE);
+                    "Graph going...", font, palette::TEXT);
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
@@ -81,11 +80,11 @@ void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
 
     for (uint16_t r = 0; r < win.visible; r++) {
         driver.DrawString(TEXT_X, FIRST_ROW_Y + r * ROW_H,
-                        menu_items[win.first + r].text, font, pal::WHITE);
+                        menu_items[win.first + r].text, font, palette::TEXT);
     }
     // Selection rectangle aligned to the selected row
     driver.DrawRect(RECT_X, FIRST_ROW_Y + win.sel_row * ROW_H - 2,
-                    RECT_W, RECT_H, pal::WHITE);
+                    RECT_W, RECT_H, palette::TEXT);
     }
 
 
@@ -101,7 +100,7 @@ void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
     auto& driver = st7789::DisplayFrom<display::BPP>(canvas);
     
     // Header in the top-left corner
-    driver.DrawString(TEXT_X, 4, isP1 ? "P1" : "P2", font, pal::WHITE);
+    driver.DrawString(TEXT_X, 4, isP1 ? "P1" : "P2", font, palette::TEXT);
 
     //TODO: test/verify these values
     constexpr int16_t RECT_X      = 2;
@@ -114,10 +113,10 @@ void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
     const auto win = scroll_window(GetSelectedItemIdx(), active_items);
     for (uint8_t r = 0; r < win.visible; r++) {
         driver.DrawString(TEXT_X, FIRST_ROW_Y + r * ROW_H,
-            menu_items[win.first + r].text, font, pal::WHITE);
+            menu_items[win.first + r].text, font, palette::TEXT);
     }
 
     // Selection rectangle aligned to the selected row
     driver.DrawRect(RECT_X, FIRST_ROW_Y + win.sel_row * ROW_H - 2,
-                    RECT_W, RECT_H, pal::WHITE);
+                    RECT_W, RECT_H, palette::TEXT);
 }

@@ -5,7 +5,7 @@
 
 #include <array>
 
-namespace khaos::pal {
+namespace khaos::palette {
     using namespace st7789;
     using Palette = Palette<display::BPP>;
 
@@ -14,7 +14,7 @@ namespace khaos::pal {
         colors::WHITE,
 
         // TODO: Replace with other colors
-        colors::WHITE,
+        Color565::FromRgb(0x18, 0x18, 0x18), // dark grey
         colors::WHITE,
         colors::WHITE,
         colors::WHITE,
@@ -38,7 +38,8 @@ namespace khaos::pal {
 
     // Must match the colors chosen in `COLORS`
     constexpr ColorIndex BLACK = 0;
-    constexpr ColorIndex WHITE = 1;
+    constexpr ColorIndex TEXT = 1; // white
+    constexpr ColorIndex BACKGROUND = 2; // dark grey
     /*
     constexpr ColorIndex BLACK = 0;
     constexpr ColorIndex BLACK = 0;
