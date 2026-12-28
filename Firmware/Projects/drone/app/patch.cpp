@@ -33,39 +33,38 @@ PatchState::PatchState() {
     }
 }
 
-void turn_knob(PatchState &patch, Knob knob, int ticks) {
+void PatchState::turn_knob(Knob knob, int ticks) {
     const auto amount = static_cast<float>(ticks);
 
-    if (patch.model_type == ModelType::Digital) {
-        DigitalPatch &digital = patch.digital[patch.digital_model];
-        const uint8_t param = knob == Knob::P1 ? digital.p1 : digital.p2;
-        shift_param(digital.base, param, MODELS[patch.digital_model], amount * DIGITAL_STEP);
+    if (model_type == ModelType::Digital) {
+        DigitalPatch &digital_patch = digital[digital_model];
+        const uint8_t param = knob == Knob::P1 ? digital_patch.p1 : digital_patch.p2;
+        shift_param(digital_patch.base, param, MODELS[digital_model], amount * DIGITAL_STEP);
     } else {
-        AnalogPatch &analog =
-            patch.model_type == ModelType::Analog1 ? patch.analog1 : patch.analog2;
-        shift_wiper(knob == Knob::P1 ? analog.a : analog.b, amount * ANALOG_STEP);
+        AnalogPatch &analog_patch = model_type == ModelType::Analog1 ? analog1 : analog2;
+        shift_wiper(knob == Knob::P1 ? analog_patch.a : analog_patch.b, amount * ANALOG_STEP);
     }
 }
 
-bool assign_param(PatchState &patch, Knob knob, uint8_t param) {
-    if (param >= MODELS[patch.digital_model].num_params) {
+bool PatchState::assign_param(Knob knob, uint8_t param) {
+    if (param >= MODELS[digital_model].num_params) {
         return false;
     }
 
-    DigitalPatch &digital = patch.digital[patch.digital_model];
+    DigitalPatch &digital_patch = digital[digital_model];
 
     if (knob == Knob::P1) {
-        if (param == digital.p2) {
-            digital.p2 = digital.p1;
+        if (param == digital_patch.p2) {
+            digital_patch.p2 = digital_patch.p1;
         }
-        digital.p1 = param;
+        digital_patch.p1 = param;
         return true;
     }
 
-    if (param == digital.p1) {
+    if (param == digital_patch.p1) {
         return false;
     }
-    digital.p2 = param;
+    digital_patch.p2 = param;
     return true;
 }
 
