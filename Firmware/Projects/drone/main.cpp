@@ -179,6 +179,10 @@ bad_init:
     display_timer.DeInit();
     input_timer.DeInit();
 
+halt:
+    hw.SetLed(true);
+    hw.PrintLine("%s System initialization: %s", LOG_LABEL, LOG_ERROR);
+
     hw.PrintLine("%s System shut down", LOG_LABEL);
     hw.DeInit();
 
@@ -245,9 +249,6 @@ void init_timers() {
  *  Called ONLY from the main-loop context (input timer -> pending_refresh).
  */
 void process_inputs(const io::RawInputData& in) {
-    // Last applied encoder values to derive per-frame deltas of the cumulative increments
-    static std::array<int8_t, 4> last_inc = {0,0,0,0};
-
     if (!model_data_writer) {
         return;
     }
@@ -258,11 +259,8 @@ void process_inputs(const io::RawInputData& in) {
     constexpr auto ENC_P2 = static_cast<size_t>(io::InputId::Parameter2);
 
     /* ---- 1. Encoder deltas (raw ticks + fractional turns)---- */
-    int32_t ticks_p1 = in.encoder_increments[ENC_P1] - last_inc[ENC_P1];
-    int32_t ticks_p2 = in.encoder_increments[ENC_P2] - last_inc[ENC_P2];
-
-    last_inc[ENC_P1] = in.encoder_increments[ENC_P1];
-    last_inc[ENC_P2] = in.encoder_increments[ENC_P2];
+    int32_t ticks_p1 = in.encoder_increments[ENC_P1];
+    int32_t ticks_p2 = in.encoder_increments[ENC_P2];
 
     // Fractional turns, for the analog wipers [0,1]
     float da = static_cast<float>(ticks_p1)/io::ROTARY_ENCODER_RANGE_TICKS;
@@ -289,7 +287,7 @@ void process_inputs(const io::RawInputData& in) {
 
             // Effective value = encoder base + CV contribution, clamped
             p.user_a = std::clamp(p.base_a + CV_DEPTH * cv0, 0.0f, 1.0f);
-            p.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
+            p.user_b = std::clamp(p.base_b + CV_DEPTH * cv1, 0.0f, 1.0f);
 
             break;
         }

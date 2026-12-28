@@ -28,6 +28,7 @@ namespace khaos::io {
      *  @brief Bundle of input data coming from external hardware.
      */
     struct RawInputData {
+        /// Ticks since the previous read (not cumulative)
         std::array<int8_t, NUM_ENCODERS> encoder_increments{0};
 
         std::array<bool, NUM_ENCODERS> switch_states{false};

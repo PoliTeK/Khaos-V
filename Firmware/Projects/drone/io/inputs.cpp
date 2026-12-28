@@ -36,7 +36,7 @@ RawInputData InputHandles::read_inputs() {
         data.encoder_increments[i] += inc;
 
         if (inc != 0) {
-            // Update cumulative increments
+            // Notify the UI
             event_queue_.AddEncoderTurned(ENCODER_IDS[i], inc, ROTARY_ENCODER_RANGE_TICKS);
         }
 
