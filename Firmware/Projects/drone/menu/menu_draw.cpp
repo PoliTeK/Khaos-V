@@ -12,6 +12,7 @@ using namespace st7789;
 using namespace math;
 
 static FontDef font = Font_11x18;
+static FontDef font_small = Font_7x10;
 
 constexpr uint16_t ROW_H = 24; // menu row: font height+margin
 constexpr uint16_t TEXT_X = 8; // left text margin
@@ -58,36 +59,36 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     auto scale = display_scale.Get();
     vec2f offset = {};
 
-    auto p1 = map_to_screen(points[0], offset, scale);
+    auto point1 = map_to_screen(points[0], offset, scale);
 
     for (size_t i = 0; i < points.size() - 1; i++) {
-        auto p2 = map_to_screen(points[i+1], offset, scale);
+        auto point2 = map_to_screen(points[i+1], offset, scale);
 
-        driver.DrawLine(p1.x(), p1.y(), p2.x(), p2.y(),
+        driver.DrawLine(point1.x(), point1.y(), point2.x(), point2.y(),
                         palette::TEXT);
 
         // prepare for the next cycle
-        p2 = p1;
+        point1 = point2;
     }
 
-    std::array<char, 8> text_buf;
+    std::array<char, 16> text_buf;
     FixedCapStrBase<char> text{text_buf.data(), text_buf.size()};
     
     text.Append("DS: ");
     display_scale.AppentToString(text);
-    driver.DrawString(TEXT_X, display::HEIGHT - ROW_H, text.Cstr(), font, palette::TEXT);
+    driver.DrawString(TEXT_X, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
 
     auto val = select_value(model_data, model_data->p1);
     text.Clear();
     text.Append("P1: ");
     text.AppendFloat(val->Get());
-    driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - 2*ROW_H, text.Cstr(), font, palette::TEXT);
+    driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - 2*ROW_H, text.Cstr(), font_small, palette::TEXT);
 
     val = select_value(model_data, model_data->p2);
     text.Clear();
     text.Append("P2: ");
     text.AppendFloat(val->Get());
-    driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - ROW_H, text.Cstr(), font, palette::TEXT);
+    driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {

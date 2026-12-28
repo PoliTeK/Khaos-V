@@ -244,7 +244,7 @@ void ParametersMenu::OnShow() {
 
 }
 
-param_t *select_value(ModelData *data, uint8_t index) {
+param_t *khaos::select_value(ModelData *data, uint8_t index) {
     switch (data->selected_digital_model) {
         case khaos::DigitalModelId::Rossler: {
             switch (index) {

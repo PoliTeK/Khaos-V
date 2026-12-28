@@ -20,7 +20,7 @@ namespace khaos {
     constexpr size_t OUTPUT_BUFFER_SIZE = 64;
 
     /// DAC output target sample rate.
-    constexpr uint32_t OUTPUT_SAMPLE_RATE = 2000; // per second
+    constexpr uint32_t OUTPUT_SAMPLE_RATE = 2048; // per second
 
     // NOTE: the audio callback is called roughly OUTPUT_SAMPLE_RATE/OUTBUT_BUFFER_SIZE times per second,
     // meaning that if this value is too small there will be a noticeable latency from inputs to outputs.

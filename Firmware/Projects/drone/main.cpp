@@ -389,19 +389,20 @@ void khaos::output_dma_callback(uint16_t **out, size_t size) {
     constexpr size_t UI_SAMPLES_PER_SECOND = 10;
     constexpr size_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / UI_SAMPLES_PER_SECOND;
 
+    static float freq_mult = 3.0f;
     static uint32_t sample_num = 0;
 
     static ChaosOsc<math::Rossler> rossler(
         math::Rossler{}, math::vec3f{1.0f, 1.0f, 1.0f},
-        static_cast<float>(OUTPUT_SAMPLE_RATE), 1.0f);
+        static_cast<float>(OUTPUT_SAMPLE_RATE), freq_mult);
 
     static ChaosOsc<math::Halvorsen> halvorsen(
         math::Halvorsen{}, math::vec3f{1.0f, 1.0f, 1.0f},
-        static_cast<float>(OUTPUT_SAMPLE_RATE), 1.0f);
+        static_cast<float>(OUTPUT_SAMPLE_RATE), freq_mult);
 
     static ChaosOsc<math::Sprott> sprott(
         math::Sprott{}, math::vec3f{1.0f, 1.0f, 1.0f},
-        static_cast<float>(OUTPUT_SAMPLE_RATE), 1.0f);
+        static_cast<float>(OUTPUT_SAMPLE_RATE), freq_mult);
     
     float cur_scale = ROSSLER_SCALE;
 
@@ -467,7 +468,7 @@ void khaos::output_dma_callback(uint16_t **out, size_t size) {
 
         if (sample_num++ % SAMPLE_DECIMATION == 0) {
             math::vec2f sample {x, y};
-            sample_ring.push(sample / 16.f);
+            sample_ring.push(sample);
         }
     }
 }

@@ -107,7 +107,7 @@ namespace khaos {
         const sample_ring_t *sample_ring;
 
         param_t display_scale{
-            0.01, 1.0, 0.1, mapping_log, "x", 2, false
+            1 / 256.f, 1 / 64.f, 1 / 128.f, mapping_log, "", 2, false
         };
 
         enum class MenuState : uint8_t {
