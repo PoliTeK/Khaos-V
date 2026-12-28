@@ -1,6 +1,8 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
+#include <utility>
 
 template <typename T> class TriBuf {
 public:
@@ -39,7 +41,7 @@ public:
         T &data() {
             // exploits the fact that the reader will only swap the last two elements,
             // leaving the first intact
-            auto perm = _buf->_perm.load(std::memory_order_acquire);
+            auto perm = get_permutation(_buf->_state.load(std::memory_order_acquire));
 
             switch (perm) {
             case TriBuf::Permutation::P123:
@@ -58,11 +60,13 @@ public:
         const T &data() const { return const_cast<Writer *>(this)->data(); }
 
         void swap() {
-            Permutation current = _buf->_perm.load(std::memory_order_acquire);
+            uint8_t current = _buf->_state.load(std::memory_order_acquire);
             Permutation desired;
 
+            // The permutation and the ready flag change together, so the reader
+            // can never see one without the other
             do {
-                switch (current) {
+                switch (get_permutation(current)) {
                 case Permutation::P123:
                     desired = Permutation::P213;
                     break;
@@ -83,14 +87,9 @@ public:
                     desired = Permutation::P231;
                     break;
                 }
-            } while (!_buf->_perm.compare_exchange_weak(current, desired,
-                std::memory_order_release,
+            } while (!_buf->_state.compare_exchange_weak(current, make_state(desired, true),
+                std::memory_order_acq_rel,
                 std::memory_order_acquire));
-
-            // signal to the reader that the middle data is ready
-            // release: guarantees that on acquiring _middle_ready, the reader will
-            // also see the updated permutation
-            _buf->_middle_ready.store(true, std::memory_order_release);
         }
     };
 
@@ -127,7 +126,7 @@ public:
         const T &data() {
             // exploits the fact that the writer will only swap the first two
             // elements, leaving the last intact
-            auto perm = _buf->_perm.load(std::memory_order_acquire);
+            auto perm = get_permutation(_buf->_state.load(std::memory_order_acquire));
 
             switch (perm) {
             case TriBuf::Permutation::P231:
@@ -144,49 +143,64 @@ public:
         }
 
         bool try_swap() {
-            bool expected_ready = true;
+            uint8_t current = _buf->_state.load(std::memory_order_acquire);
+            Permutation desired;
 
-            if (_buf->_middle_ready.compare_exchange_strong(
-                            expected_ready, false, std::memory_order_acq_rel,
-                            std::memory_order_relaxed)) {
-                Permutation current = _buf->_perm.load(std::memory_order_acquire);
-                Permutation desired;
-                do {
-                    switch (current) {
-                    case Permutation::P123:
-                        desired = Permutation::P132;
-                        break;
-                    case Permutation::P132:
-                        desired = Permutation::P123;
-                        break;
-                    case Permutation::P213:
-                        desired = Permutation::P231;
-                        break;
-                    case Permutation::P231:
-                        desired = Permutation::P213;
-                        break;
-                    case Permutation::P312:
-                        desired = Permutation::P321;
-                        break;
-                    case Permutation::P321:
-                    default:
-                        desired = Permutation::P312;
-                        break;
-                    }
-                } while (!_buf->_perm.compare_exchange_weak(current, desired,
-                    std::memory_order_release,
-                    std::memory_order_acquire));
-                return true;
-            } else {
-                return false;
-            }
+            do {
+                if (!is_middle_ready(current)) {
+                    return false;
+                }
+
+                switch (get_permutation(current)) {
+                case Permutation::P123:
+                    desired = Permutation::P132;
+                    break;
+                case Permutation::P132:
+                    desired = Permutation::P123;
+                    break;
+                case Permutation::P213:
+                    desired = Permutation::P231;
+                    break;
+                case Permutation::P231:
+                    desired = Permutation::P213;
+                    break;
+                case Permutation::P312:
+                    desired = Permutation::P321;
+                    break;
+                case Permutation::P321:
+                default:
+                    desired = Permutation::P312;
+                    break;
+                }
+            } while (!_buf->_state.compare_exchange_weak(current, make_state(desired, false),
+                std::memory_order_acq_rel,
+                std::memory_order_acquire));
+
+            return true;
         }
     };
 
 private:
     T _data1, _data2, _data3;
-    std::atomic<Permutation> _perm{TriBuf::Permutation::P123};
-    std::atomic<bool> _has_writer{false}, _has_reader{false}, _middle_ready{false};
+
+    // Current permutation, plus a flag set when the middle element holds data
+    // that the reader has not taken yet
+    static constexpr uint8_t MIDDLE_READY = 0x80;
+    std::atomic<uint8_t> _state{make_state(Permutation::P123, false)};
+
+    std::atomic<bool> _has_writer{false}, _has_reader{false};
+
+    static constexpr uint8_t make_state(Permutation perm, bool middle_ready) {
+        return static_cast<uint8_t>(perm) | (middle_ready ? MIDDLE_READY : 0);
+    }
+
+    static constexpr Permutation get_permutation(uint8_t state) {
+        return static_cast<Permutation>(state & ~MIDDLE_READY);
+    }
+
+    static constexpr bool is_middle_ready(uint8_t state) {
+        return (state & MIDDLE_READY) != 0;
+    }
 
 public:
     TriBuf() : _data1(), _data2(), _data3() {}
