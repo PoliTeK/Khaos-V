@@ -89,7 +89,7 @@ public:
       }
 
       // do a single step with the remaining dt
-      float remainder_dt = dt_overshoot - static_cast<float>(overshoot) * max_dt;
+      float remainder_dt = (dt_overshoot - static_cast<float>(overshoot)) * max_dt;
       state = model.step(state, remainder_dt);
     }
 
