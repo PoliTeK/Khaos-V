@@ -97,7 +97,7 @@ int main() {
 
     if(!model_data_writer || !model_data_reader){
         hw.PrintLine("%s Failed to acquire TriBuf handles", LOG_ERROR);
-        goto bad_init;
+        goto halt; // no peripheral to stop yet
     }
 
     hw.PrintLine("%s Acquired model data handles", LOG_LABEL);
@@ -172,9 +172,6 @@ int main() {
     }
 
 bad_init:
-    hw.SetLed(true);
-    hw.PrintLine("%s System initialization: %s", LOG_LABEL, LOG_ERROR);
-
     output.dac.Stop();
     display_timer.DeInit();
     input_timer.DeInit();
@@ -300,7 +297,7 @@ void process_inputs(const io::RawInputData& in) {
 
             // Effective value = encoder base + CV contribution, clamped
             p.user_a = std::clamp(p.base_a + CV_DEPTH * cv0, 0.0f, 1.0f);
-            p.user_b = std::clamp(p.user_b + CV_DEPTH * cv1, 0.0f, 1.0f);
+            p.user_b = std::clamp(p.base_b + CV_DEPTH * cv1, 0.0f, 1.0f);
             
             break;
         }
