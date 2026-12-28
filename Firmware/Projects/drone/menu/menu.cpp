@@ -159,18 +159,19 @@ void param_select(void *context) {
 
     auto selected = menu.GetSelectedItemIdx();
 
-    if(menu.IsConfirmItem(selected)) {
-        if (menu.IsP1()) {
-            ui.OpenPage(parameters_menu_P2);
-        }
-        ui.ClosePage(menu);
-        return;
-    }
-
     if (menu.IsP1()) {
         menu.GetModelData()->p1 = selected;
+
+        // TODO: inject the number of model parameters from the outside instead
+        // of hardcoding the model!
+
+        // halvorsen only has one parameter, so skip page P2
+        if (menu.GetModelData()->selected_digital_model == DigitalModelId::Halvorsen)
+            return;
+
         ui.OpenPage(parameters_menu_P2);
     } else {
+        // P2 and P1 cannot reference the same model parameter
         if (menu.GetModelData()->p1 == selected) {
             // TODO: optionally give an info message about this situation
             return;
@@ -194,7 +195,8 @@ void ParametersMenu::OnShow() {
     // Rember that PARAM_ITEM_COUNT (set in param_ranges.hpp)
     // sets the maximum value!
 
-    // TODO: move value_items array inside ModelData
+    // TODO: make this extensible!
+    int param_count;
     switch (model_data->selected_digital_model) {
         case DigitalModelId::Rossler: {
             param_count = 3;
@@ -214,15 +216,10 @@ void ParametersMenu::OnShow() {
         }
     }
 
+    // Initialize all three; the correct size is passed later to Init
     menu_items[0].text = "a";
     menu_items[1].text = "b";
     menu_items[2].text = "c";
-
-    const uint8_t taken = model_data->p1;
-    if (taken < param_count) {
-        menu_items[taken].text = "-";
-    }
-
 
     for (auto & menu_item : menu_items) {
         menu_item.type = AbstractMenu::ItemType::callbackFunctionItem;
@@ -230,16 +227,7 @@ void ParametersMenu::OnShow() {
         menu_item.asCallbackFunctionItem.context = this;
     }
 
-    // "Confirm" button item
-    menu_items[param_count].text = "Confirm";
-    menu_items[param_count].type = AbstractMenu::ItemType::callbackFunctionItem;
-    menu_items[param_count].asCallbackFunctionItem.callbackFunction = param_select;
-    menu_items[param_count].asCallbackFunctionItem.context = this;
-    
-    // Track the active count for Draw() (libDaisy hides num_items_)
-    active_items = static_cast<uint8_t>(param_count + 1);
-    
-    Init(menu_items.data(), active_items,
+    Init(menu_items.data(), param_count,
             Orientation::upDownSelectLeftRightModify, true);
 
 }
@@ -280,10 +268,6 @@ bool GraphPage::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t step
         return true;
     }
     return false;
-}
-
-bool ParametersMenu::IsConfirmItem(int16_t idx) const {
-    return idx >= static_cast<int16_t>(param_count);
 }
 
 bool ParametersMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {

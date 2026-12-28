@@ -17,10 +17,7 @@ namespace khaos {
     constexpr float ROSSLER_SCALE = 300.0f; // attractor roughly within +-20
     constexpr float HALVORSEN_SCALE = 150.0f; // attractor roughly within +-25
     constexpr float SPROTT_SCALE = 400.0f;
-    /* Maximum value of items configurable on the encoders
-    by Parameters Menu P1 and P2. */
-    constexpr size_t PARAM_ITEM_COUNT = 4; //MAX + Confirm = 3 + 1
-    
+
     /* Depth of the CV modulation, as a fraction of the parameter range.
     A full-scale CV shifts the parameter by CV_DEPTH * (max - min). */
     constexpr float CV_DEPTH = 0.5f;

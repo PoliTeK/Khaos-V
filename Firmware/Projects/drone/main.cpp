@@ -386,7 +386,7 @@ void display_refresh_callback(void *data) {
 }
 
 void khaos::output_dma_callback(uint16_t **out, size_t size) {
-    constexpr size_t UI_SAMPLES_PER_SECOND = 10;
+    constexpr size_t UI_SAMPLES_PER_SECOND = 32;
     constexpr size_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / UI_SAMPLES_PER_SECOND;
 
     static float freq_mult = 3.0f;

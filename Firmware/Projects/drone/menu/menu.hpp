@@ -48,13 +48,17 @@ namespace khaos {
             /// NOT the array capacity PARAM_ITEM_COUNT. Used by Draw().
             uint8_t active_items = 0;
             
-            /// Number of model parameters (1, 2 o 3); "Confirm" is at index param_count.
-            uint8_t param_count = 0;
-
             friend decltype(init_ui) init_ui;
 
         public:
-            std::array<AbstractMenu::ItemConfig, PARAM_ITEM_COUNT> menu_items;
+            /*
+                Maximum value of items configurable on the encoders
+                by Parameters Menu P1 and P2,
+                plus the Confirm button
+            */
+            constexpr static size_t ITEM_COUNT = 4;
+            
+            std::array<AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
 
             ParametersMenu(ModelData *model_data, bool isP1);
 

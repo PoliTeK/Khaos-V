@@ -35,15 +35,15 @@ struct ScrollWindow {
     uint8_t visible; // number of visible rows
 };
 
-constexpr ScrollWindow scroll_window(uint8_t idx, size_t n) {
+constexpr ScrollWindow scroll_window(uint8_t idx, size_t n, size_t item_count) {
     const uint8_t count = static_cast<uint8_t>(n);
-    const uint8_t visible = count < PARAM_ITEM_COUNT ? count : PARAM_ITEM_COUNT; //TODO: it's not 3!
+    const uint8_t visible = count < item_count ? count : item_count;
 
     uint8_t centered = visible > 0 ? static_cast<uint8_t>(idx-(visible-1)) : 0;
     if (idx < visible-1 || visible == 0) {
         centered = 0;
     }
-    const uint8_t max_first = static_cast<uint8_t>(count-visible);
+    const uint8_t max_first = static_cast<uint8_t>(count - visible);
     const uint8_t first = centered > max_first ? max_first : centered;
 
     return{first, static_cast<uint8_t>(idx-first), visible};
@@ -112,7 +112,7 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
-    const auto win = scroll_window(GetSelectedItemIdx(), menu_items.size());
+    const auto win = scroll_window(GetSelectedItemIdx(), menu_items.size(), ITEM_COUNT);
 
     //TODO: test/verify these values
     constexpr uint16_t RECT_X    = 2;
@@ -152,7 +152,7 @@ void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
 
     // Scroll window computed on the ACTIVE item count (1, 2 or 3),
     // not on the array capacity PARAM_ITEM_COUNT.
-    const auto win = scroll_window(GetSelectedItemIdx(), active_items);
+    const auto win = scroll_window(GetSelectedItemIdx(), active_items, ITEM_COUNT);
     for (uint8_t r = 0; r < win.visible; r++) {
         driver.DrawString(TEXT_X, FIRST_ROW_Y + r * ROW_H,
             menu_items[win.first + r].text, font, palette::TEXT);
