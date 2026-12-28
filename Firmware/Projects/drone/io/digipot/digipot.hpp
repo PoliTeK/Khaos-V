@@ -21,6 +21,18 @@ namespace digipot {
         Wiper3 = 0x7
     };
 
+    /// @brief Position of a wiper in an array of NUM_WIPERS elements.
+    /// The selection codes are not contiguous, so they can't be used as indices.
+    constexpr size_t get_wiper_index(Wiper wiper) {
+        switch (wiper) {
+            case Wiper::Wiper0: return 0;
+            case Wiper::Wiper1: return 1;
+            case Wiper::Wiper2: return 2;
+            case Wiper::Wiper3: return 3;
+        }
+        return 0;
+    }
+
     // Terminal control registers (TCONx, x=0,1)
     enum class TCON : std::uint8_t {
         TCON0 = 0x4,

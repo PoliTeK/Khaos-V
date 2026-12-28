@@ -21,7 +21,7 @@ static std::array<Color565, ChunkBufferSize(display::WIDTH, display::HEIGHT)> DM
 I2CResult OutputHandles::write_digipot_cached(digipot::Wiper wiper, float normalized) {
     static std::array<uint16_t, digipot::NUM_WIPERS> cache{0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
 
-    size_t idx = static_cast<uint8_t>(wiper);
+    size_t idx = digipot::get_wiper_index(wiper);
 
     // [0, 1] -> 0..256 (inclusive) with rounding
 
