@@ -50,13 +50,14 @@ constexpr ScrollWindow scroll_window(uint8_t idx, size_t n) {
 }
 
 void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
+    constexpr float DEFAULT_SCALING = 1/1024.f;
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
     std::array<vec2f, GRAPH_SAMPLE_COUNT> points; //not static because it's small
     sample_ring->snapshot_locked(points.data(), points.size());
 
     // TODO: remap to a small window so that there is space left for the text
-    auto scale = display_scale.Get();
+    auto scale = display_scale.Get() * DEFAULT_SCALING;
     vec2f offset = {};
 
     auto point1 = map_to_screen(points[0], offset, scale);
@@ -89,6 +90,23 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     text.Append("P2: ");
     text.AppendFloat(val->Get());
     driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
+
+    text.Clear();
+    switch (model_data->selected_digital_model) {
+        case DigitalModelId::Rossler:
+            text.Append("Rossler");
+            break;
+        case DigitalModelId::Halvorsen:
+            text.Append("Halvorsen");
+            break;
+        case DigitalModelId::Sprott:
+            text.Append("Sprott");
+            break;
+        default:
+            text.Append("No model");
+            break;
+    }
+    driver.DrawString(TEXT_X + display::WIDTH/2, 2*ROW_H, text.Cstr(), font_small, palette::TEXT);
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
