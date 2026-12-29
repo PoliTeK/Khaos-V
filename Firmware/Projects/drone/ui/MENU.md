@@ -18,16 +18,34 @@ These modes decide which model _is currently receiving_ the inputs from
 `P1` and `P2`.
 All three models are executed in parallel and are always producing output CVs.
 
-Pressing the `MS` button will open a list menu which lets the user
-choose which *digital* model to display, and it will be used when `MS = D`.
+Turning `MS` does nothing yet: for now the module always stays in `D`.
+
+Pressing the `MS` button opens a list which lets the user choose the *digital*
+model to run and display, used when `MS = D`; it starts from the model in use.
+
+## Choosing the parameters
+After a model is chosen, two pages let the user pick which of its parameters are
+controlled by `P1` and `P2`.
+In every menu:
+- turning `MS` moves the selection;
+- pressing `MS` confirms it and moves on;
+- pressing `DS` closes the page.
+
+The menus start from the current choices, so pressing `MS` repeatedly
+changes nothing. Each model remembers its own parameters and assignments.
+
+`P1` and `P2` never control the same parameter:
+- if `P1` takes the parameter of `P2`, the two are swapped;
+- `P2` cannot take the parameter of `P1`: pressing `MS` does nothing.
+
+If the model has a single parameter, the `P2` page is skipped and `P2` does nothing.
 
 ## Display Scale `DS`
-`DS` by default changes the scale of the *digital* model.
-Its main purpose is to ensure that the oscillator stays within the
-screen boundaries.
-`DS` also affects the scale of the output CVs.
-This way, if the oscillator stays within the boundaries on the screen,
-it is guaranteed that the output CVs don't clip.
+Turning `DS` zooms the graph of the *digital* model, from 0.5 to 2.
+At 1, the whole output range fits the screen.
+
+`DS` only affects the display. The scale of the output CVs is computed
+automatically from the parameters of the model, so that they don't clip.
 
 ## Parameter knobs `P1` and `P2`
 The parameter knobs control the values of the two editable parameters
@@ -36,5 +54,11 @@ Since these are encoders, the parameters are edited only by increments
 and not by the "angle" of the encoder
 (it doesn't really make sense to talk about the encoder angle).
 
-The encoder parameter values are stored in memory and are added to the two
-input CVs to calculate the final parameter value.
+The values set with the encoders are stored in memory.
+Each input CV is added to the parameter of its knob (`CV1` to `P1`, `CV2` to `P2`)
+to calculate the final value, which always stays within the limits of the parameter.
+The graph page shows the values set with the encoders, without the CVs.
+
+## Messages
+- `Unstable: model reset`: the model diverged and was restarted from its starting
+  point. This can happen when its parameters change while it is running.

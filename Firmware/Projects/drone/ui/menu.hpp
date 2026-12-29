@@ -65,8 +65,6 @@ namespace khaos {
             // Sets the parameters dinamically based on the model chosen
             void OnShow() override;
 
-            bool IsConfirmItem(int16_t idx) const;
-
             bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
             bool OnValueEncoderActivityChanged(bool is_currently_active) override;
 
