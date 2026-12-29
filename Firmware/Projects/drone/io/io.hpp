@@ -47,14 +47,41 @@ namespace khaos::pins {
     constexpr Pin DISPLAY_MOSI = seed::D10;
     constexpr Pin DISPLAY_CS = seed::D7;
     constexpr Pin DISPLAY_DC = seed::D28; // data/command
-    // TODO: choose the right one. This is also the first LED: using that LED would
-    // reset the display
-    constexpr Pin DISPLAY_RESET = seed::D4;
+    constexpr Pin DISPLAY_RESET = seed::D9;
 
     /* --- LEDs (x3) --- */
 
     constexpr std::array<Pin, 3> LEDS{seed::D4, seed::D5, seed::D6};
 
     /* --- Not connected --- */
-    // D0, D1, D9, D21 (A6), D29, D30
+    // D0, D1, D21 (A6), D29, D30
+
+    /* --- Conflict check --- */
+
+    /// Every pin in use. A pin added above must be added here too.
+    constexpr Pin USED_PINS[] = {
+        ENCODER_MODEL_SELECTION.a, ENCODER_MODEL_SELECTION.b, ENCODER_MODEL_SELECTION.button,
+        ENCODER_DISPLAY_SCALE.a, ENCODER_DISPLAY_SCALE.b, ENCODER_DISPLAY_SCALE.button,
+        ENCODER_PARAMETER1.a, ENCODER_PARAMETER1.b, ENCODER_PARAMETER1.button,
+        ENCODER_PARAMETER2.a, ENCODER_PARAMETER2.b, ENCODER_PARAMETER2.button,
+        CV1, CV2,
+        seed::D22, seed::D23, // output CVs: the DAC always uses these
+        DIGIPOT_SCL, DIGIPOT_SDA,
+        DISPLAY_SCLK, DISPLAY_MOSI, DISPLAY_CS, DISPLAY_DC, DISPLAY_RESET,
+        LEDS[0], LEDS[1], LEDS[2],
+    };
+    static_assert(LEDS.size() == 3, "update USED_PINS");
+
+    constexpr bool has_conflicts() {
+        for (const Pin &a : USED_PINS) {
+            for (const Pin &b : USED_PINS) {
+                // Pin() means "not connected", so it can appear more than once
+                if (&a != &b && a.IsValid() && a == b) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    static_assert(!has_conflicts(), "the same pin is used twice");
 }
