@@ -17,6 +17,9 @@ static FontDef font_small = Font_7x10;
 constexpr uint16_t ROW_H = 24; // menu row: font height+margin
 constexpr uint16_t TEXT_X = 8; // left text margin
 
+/// How long the message about a model reset stays on screen
+constexpr uint32_t RESET_MESSAGE_TIME = 2000; // ms
+
 // Map normalized coordinates (x, y in [-1, 1]) to screen coordinates
 // (x in [0, WIDTH-1] and y [0, HEIGHT-1]), flipping y as well.
 inline math::vec<2, int16_t> map_to_screen(vec2f nc, vec2f offset = {}, float scale = 1.0f) {
@@ -53,7 +56,7 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
     std::array<vec2f, GRAPH_SAMPLE_COUNT> points; //not static because it's small
-    sample_ring->snapshot_locked(points.data(), points.size());
+    engine->samples().snapshot_locked(points.data(), points.size());
 
     // TODO: remap to a small window so that there is space left for the text
     // Samples are already in [-1, 1]: this is only a zoom
@@ -94,6 +97,20 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     }
 
     driver.DrawString(TEXT_X + display::WIDTH/2, 2*ROW_H, model.name, font_small, palette::TEXT);
+
+    const uint32_t now = System::GetNow();
+    const uint32_t resets = engine->reset_count();
+    if (resets != seen_resets) {
+        seen_resets = resets;
+        reset_time = now;
+        show_reset = true;
+    } else if (now - reset_time >= RESET_MESSAGE_TIME) {
+        show_reset = false;
+    }
+
+    if (show_reset) {
+        driver.DrawString(TEXT_X, 8, "Unstable: model reset", font_small, palette::WARNING);
+    }
 }
 
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {

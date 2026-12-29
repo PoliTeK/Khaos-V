@@ -126,7 +126,7 @@ int main() {
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
     if (khaos::init_ui(ui_handle, ui_event_queue,
-         patch, engine.samples(), output.display)) {
+         patch, engine, output.display)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);

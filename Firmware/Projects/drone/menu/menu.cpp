@@ -16,7 +16,7 @@ static ParametersMenu parameters_menu_P1{nullptr, true};
 static ParametersMenu parameters_menu_P2{nullptr, false};
 
 bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
-                    const sample_ring_t &sample_ring, 
+                    const Engine &engine,
                     display::DisplayDriver& display) {
     // ensure this wasn't initialized already
     if (graph_page.patch != nullptr) {
@@ -24,7 +24,7 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
     }
 
     graph_page.patch = &patch;
-    graph_page.sample_ring = &sample_ring;
+    graph_page.engine = &engine;
 
     model_list_menu.patch = &patch;
 
@@ -54,9 +54,9 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
     return true;
 }
 
-GraphPage::GraphPage(PatchState *patch, const sample_ring_t *sample_ring)
+GraphPage::GraphPage(PatchState *patch, const Engine *engine)
     : patch(patch)
-    , sample_ring(sample_ring)
+    , engine(engine)
  {}
 
 GraphPage::MenuState GraphPage::get_menu_state() { return menu_state; }

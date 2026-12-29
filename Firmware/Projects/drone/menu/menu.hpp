@@ -4,13 +4,15 @@
 
 #include <daisy.h>
 #include "../app/patch.hpp"
+#include "../engine/engine.hpp"
 #include "../khaos_defs.hpp"
 #include "../io/display/display.hpp" 
 
 namespace khaos {
     /// Initializes the UI. `patch` is the state that the UI displays and modifies.
+    /// `engine` provides the samples of the graph and tells when a model is reset.
     bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, PatchState& patch,
-                 const sample_ring_t& sample_ring,
+                 const Engine& engine,
                 display::DisplayDriver& display);
 
     class ModelListMenu : public daisy::AbstractMenu {
@@ -100,7 +102,13 @@ namespace khaos {
     private:
         /// State of all models, both running and suspended.
         PatchState *patch;
-        const sample_ring_t *sample_ring;
+        const Engine *engine;
+
+        /// Last value of Engine::reset_count() seen by Draw()
+        uint32_t seen_resets = 0;
+        /// When the last reset was seen, in ms
+        uint32_t reset_time = 0;
+        bool show_reset = false;
 
         /// Zoom of the graph: at 1, the full output range fits the screen
         param_t display_scale{
@@ -116,7 +124,7 @@ namespace khaos {
         friend decltype(init_ui) init_ui;
 
     public:
-        GraphPage(PatchState*, const sample_ring_t*);
+        GraphPage(PatchState*, const Engine*);
 
         MenuState get_menu_state();
 
