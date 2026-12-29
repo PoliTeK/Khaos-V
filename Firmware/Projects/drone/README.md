@@ -1,14 +1,49 @@
 # drone
 
-## Author
+Firmware of the Khaos-V module, for the Daisy Seed.
+It runs chaotic models and outputs their coordinates as control voltages,
+while showing them on a 240x240 display.
 
-<!-- Insert Your Name Here -->
+The user interface is described in [ui/MENU.md](ui/MENU.md).
 
-## Description
+## Build instructions
 
-<!-- Describe your example here -->
+```sh
+    make            # debug build: waits for a PC to open the serial port
+    make release
+```
 
-## To-do list
-Struttura dati che contiene modello + stato attuale, in modo da poter
-implementare approssimazioni più complesse di RK4 (e.g. Verlet integration).
+## Structure
+
+| Folder | Contents |
+|---|---|
+| `main.cpp` | Initialization and main loop |
+| `app/` | State set by the user (`PatchState`), timers |
+| `engine/` | Runs the models and fills the DAC buffer |
+| `models/` | The digital models |
+| `ui/` | Pages, drawing, palette |
+| `io/` | Encoders, CV inputs, DAC, digipots, display setup |
+| `math/` | Vectors, range conversions, models not in use yet |
+| `sync/` | Data exchange between interrupts and main loop |
+
+The main loop reads the inputs, updates `PatchState` and publishes an
+`EngineSnapshot` with the final parameters.
+The DAC callback, which runs in an interrupt, takes the newest snapshot
+and computes the next output samples.
+The main loop and the DAC callback only share the `Engine` object.
+
+## Adding a digital model
+
+Everything is in [models/model_list.hpp](models/model_list.hpp).
+To add a digital model:
+
+1. Write the gradient function (the time derivative of the state).
+   The parameters arrive in the same order as in the entry of step 3.
+2. Write the normalization function: the center of the attractor and its half range,
+   so that `(state - center) / half_range` stays within [-1, 1] on x and y.
+   It receives the parameters, because the size usually depends on them.
+3. Add an entry to `MODELS`: name, parameters (name, min, max, initial value),
+   starting point and the two functions. A model has at most `MAX_PARAMS` parameters.
+4. Run `make map` in `../sweep` to find where the model diverges and choose the limits,
+   then `make check` to verify them, together with the normalization.
 

@@ -19,6 +19,22 @@ SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
 include $(DISPLAY_DRIVER_DIR)/st7789.mk
 include $(SYSTEM_FILES_DIR)/Makefile
 
+# Debug and release share the same build folder, and make does not notice when
+# only the flags change. This file contains the mode of the last build, and is
+# written only when the mode changes: this makes all the objects out of date.
+BUILD_MODE := $(if $(DEBUG),debug,release)
+BUILD_MODE_FILE := $(BUILD_DIR)/mode.txt
+
+$(BUILD_MODE_FILE): FORCE | $(BUILD_DIR)
+	@echo $(BUILD_MODE) | cmp -s - $@ || echo $(BUILD_MODE) > $@
+
+$(OBJECTS): $(BUILD_MODE_FILE)
+
+.PHONY: FORCE
+FORCE:
+
 .PHONY: release
+# "DEBUG=" means that the DEBUG flag is NOT defined
+# (it is defined by default)
 release:
 	$(MAKE) DEBUG=
