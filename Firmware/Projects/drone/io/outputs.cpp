@@ -127,5 +127,13 @@ OutputHandles::Result OutputHandles::init_peripherals() {
         return Result::ERR_DISPLAY_CHUNKS_NOT_FOR_DMA;
     }
 
+    // The main loop sets the brightness chosen by the user
+    st7789::Backlight::Config backlight_cfg;
+    backlight_cfg.pin = pins::DISPLAY_BACKLIGHT;
+
+    if (backlight.Init(backlight_cfg) != st7789::Backlight::Result::OK) {
+        return Result::ERR_DISPLAY_BACKLIGHT_PIN;
+    }
+
     return OutputHandles::Result::OK;
 }

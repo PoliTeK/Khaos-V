@@ -153,7 +153,9 @@ static void draw_items(display::DisplayDriver &driver, const AbstractMenu::ItemC
         if (item.type == AbstractMenu::ItemType::valueItem) {
             FixedCapStr<16> value;
             item.asMappedValueItem.valueToModify->AppentToString(value);
-            driver.DrawString(TEXT_X + display::WIDTH/2, y, value.Cstr(), font, palette::TEXT);
+            const int16_t width = value.Size() * font.FontWidth;
+            driver.DrawString(display::WIDTH - TEXT_X - width, y, value.Cstr(), font,
+                              palette::TEXT);
         }
     }
     driver.DrawRect(RECT_X, first_y + win.sel_row * ROW_H - 2, RECT_W, RECT_H,
@@ -170,8 +172,7 @@ void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
 void OptionsMenu::Draw(const UiCanvasDescriptor &canvas) {
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
-    // The options belong to this model
-    driver.DrawString(TEXT_X, 4, MODELS[patch->digital_model].name, font, palette::TEXT);
+    driver.DrawString(TEXT_X, 4, "Options", font, palette::TEXT);
 
     draw_items(driver, menu_items.data(), menu_items.size(), GetSelectedItemIdx(), 32);
 }

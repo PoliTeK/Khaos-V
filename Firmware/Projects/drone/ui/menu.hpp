@@ -72,14 +72,14 @@ namespace khaos {
             void Draw(const daisy::UiCanvasDescriptor& canvas) override;
     };
 
-    /// Options of the current digital model
+    /// Options of the module and of the current digital model
     class OptionsMenu : public daisy::AbstractMenu {
         private:
             PatchState *patch;
 
             friend decltype(init_ui) init_ui;
 
-            static constexpr size_t ITEM_COUNT = 1;
+            static constexpr size_t ITEM_COUNT = 2;
             
             std::array<daisy::AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
         public:

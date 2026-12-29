@@ -55,16 +55,18 @@ At 1, the whole output range fits the screen.
 automatically from the parameters of the model, so that they don't clip.
 
 ## Options
-Pressing `DS` opens the options of the current digital model:
+Pressing `DS` opens the options:
 - turning `MS` selects an option;
 - turning `DS` changes its value;
 - pressing `DS` closes the page.
 
 | Option | Effect |
 |---|---|
-| Speed | Multiplies the speed of the model, from 0.25 to 4. It changes the pace of both the output CVs and the graph |
+| Model speed | Multiplies the speed of the current digital model, from 0.25 to 4. It changes the pace of both the output CVs and the graph |
+| Backlight | Brightness of the display, from 5% to 100%. It starts at 70% |
 
-Each model remembers its own options.
+Each model remembers its own speed while the module is on.
+The options are not saved when the module is turned off.
 
 ## Parameter knobs `P1` and `P2`
 The parameter knobs control the values of the two editable parameters

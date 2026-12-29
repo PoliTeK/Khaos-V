@@ -100,6 +100,9 @@ int main() {
         case io::OutputHandles::Result::ERR_DISPLAY_CHUNKS_NOT_FOR_DMA:
             hw.PrintLine("%s (display: invalid chunks for DMA)", LOG_ERROR);
             goto bad_init;
+        case io::OutputHandles::Result::ERR_DISPLAY_BACKLIGHT_PIN:
+            hw.PrintLine("%s (display: no PWM on the backlight pin)", LOG_ERROR);
+            goto bad_init;
     }
 
     // TODO: re-enable when the digipots are connected
@@ -137,6 +140,7 @@ int main() {
 
             engine.publish(patch.make_snapshot(cv));
             output.select_led(static_cast<size_t>(patch.model_type));
+            output.backlight.Set(patch.backlight.Get() / 100.0f);
 
             // TODO: re-enable when the digipots are connected
             // write_outputs(output, cv);

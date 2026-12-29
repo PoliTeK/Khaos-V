@@ -217,9 +217,14 @@ bool ParametersMenu::OnValueEncoderActivityChanged(bool is_currently_active) {
 OptionsMenu::OptionsMenu(PatchState *patch) : patch(patch) {}
 
 void OptionsMenu::OnShow() {
-    menu_items[0].text = "Speed";
+    // Each model has its own
+    menu_items[0].text = "Model speed";
     menu_items[0].type = AbstractMenu::ItemType::valueItem;
     menu_items[0].asMappedValueItem.valueToModify = &patch->digital[patch->digital_model].speed;
+
+    menu_items[1].text = "Backlight";
+    menu_items[1].type = AbstractMenu::ItemType::valueItem;
+    menu_items[1].asMappedValueItem.valueToModify = &patch->backlight;
 
     // MS selects an option and DS changes its value, so there is no need to "enter" it
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);

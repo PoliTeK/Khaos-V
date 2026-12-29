@@ -48,6 +48,9 @@ namespace khaos::pins {
     constexpr Pin DISPLAY_CS = seed::D7;
     constexpr Pin DISPLAY_DC = seed::D28; // data/command
     constexpr Pin DISPLAY_RESET = seed::D9;
+    // Backlight ("Lite" on the Adafruit 4313). It needs a PWM signal, so only the pins
+    // listed in st7789_backlight.h work. D29 is the only other one still free
+    constexpr Pin DISPLAY_BACKLIGHT = seed::D30;
 
     /* --- LEDs that show the selected model: A1, A2, D (x3) --- */
     // Connected between the pin and ground: high = on
@@ -55,7 +58,7 @@ namespace khaos::pins {
     constexpr std::array<Pin, 3> LEDS{seed::D4, seed::D5, seed::D6};
 
     /* --- Not connected --- */
-    // D0, D1, D21 (A6), D29, D30
+    // D0, D1, D21 (A6), D29
 
     /* --- Conflict check --- */
 
@@ -69,6 +72,7 @@ namespace khaos::pins {
         seed::D22, seed::D23, // output CVs: the DAC always uses these
         DIGIPOT_SCL, DIGIPOT_SDA,
         DISPLAY_SCLK, DISPLAY_MOSI, DISPLAY_CS, DISPLAY_DC, DISPLAY_RESET,
+        DISPLAY_BACKLIGHT,
         LEDS[0], LEDS[1], LEDS[2],
     };
     static_assert(LEDS.size() == 3, "update USED_PINS");

@@ -47,6 +47,9 @@ struct CvValues {
     float cv1 = 0.0f, cv2 = 0.0f;
 };
 
+/// Brightness of the display when the program starts, in %
+constexpr float DEFAULT_BACKLIGHT = 70.0f;
+
 struct PatchState {
     ModelType model_type = ModelType::Digital;
 
@@ -55,6 +58,10 @@ struct PatchState {
     /// Position in MODELS
     uint8_t digital_model = 0;
     std::array<DigitalPatch, NUM_MODELS> digital;
+
+    /// Brightness of the display, in %. It never reaches 0, or the user could not see
+    /// the menu to turn it up again.
+    param_t backlight{5.0f, 100.0f, DEFAULT_BACKLIGHT, mapping_log, "%", 0};
 
     /// Every model starts with its initial parameters
     PatchState();

@@ -4,6 +4,7 @@
 #include "digipot/digipot.hpp"
 #include "display/display.hpp"
 #include "io.hpp"
+#include "st7789/st7789_backlight.h"
 #include "st7789/st7789_transport.h"
 
 #include <array>
@@ -33,6 +34,7 @@ namespace khaos::io {
 
         display::DisplayDriver display;
         st7789::ExclusiveSpiTransport display_spi_transport;
+        st7789::Backlight backlight;
 
         enum class Result : uint8_t {
             OK,
@@ -40,14 +42,15 @@ namespace khaos::io {
             ERR_DISPLAY_SPI_INIT,
             ERR_DISPLAY_NO_DC_PIN,
             ERR_DISPLAY_NO_BUFFER,
-            ERR_DISPLAY_CHUNKS_NOT_FOR_DMA
+            ERR_DISPLAY_CHUNKS_NOT_FOR_DMA,
+            ERR_DISPLAY_BACKLIGHT_PIN
         };
 
         /// Initializes output peripherals:
         /// - DACs (with callback) for output CVs
         /// - LEDs
         /// - I2C for digipots
-        /// - Display + SPI
+        /// - Display + SPI + backlight
         Result init_peripherals();
 
         /// Turns on one LED and turns off the others.
