@@ -27,6 +27,9 @@ namespace khaos {
             /// Default initialization for the model list menu.
             ModelListMenu(PatchState*);
 
+            /// Starts from the model in use
+            void OnShow() override;
+
             bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
             bool OnValueEncoderActivityChanged(bool is_currently_active) override;
         

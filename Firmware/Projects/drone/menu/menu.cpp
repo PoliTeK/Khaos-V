@@ -94,6 +94,11 @@ ModelListMenu::ModelListMenu(PatchState *patch) : patch(patch) {
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);
 }
 
+void ModelListMenu::OnShow() {
+    AbstractMenu::OnShow();
+    SelectItem(patch->digital_model);
+}
+
 bool ModelListMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
     if (is_currently_active && patch) {
         patch->model_type = ModelType::Digital;
@@ -168,6 +173,10 @@ void ParametersMenu::OnShow() {
 
     Init(menu_items.data(), active_items,
             Orientation::upDownSelectLeftRightModify, true);
+
+    // Start from the parameter in use, so that clicking through keeps it
+    const DigitalPatch &digital = patch->digital[patch->digital_model];
+    SelectItem(isP1 ? digital.p1 : digital.p2);
 }
 
 bool GraphPage::OnEncoderTurned(uint16_t encoderID, int16_t turns, uint16_t stepsPerRevolution) {
