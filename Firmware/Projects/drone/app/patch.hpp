@@ -55,6 +55,9 @@ struct PatchState {
     /// Every model starts with its initial parameters
     PatchState();
 
+    /// Moves through A1, A2 and D, stopping at both ends.
+    void switch_type(int ticks);
+
     /// Changes the parameter controlled by a knob, within its limits.
     void turn_knob(Knob knob, int ticks);
 

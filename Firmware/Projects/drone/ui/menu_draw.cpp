@@ -66,7 +66,6 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     std::array<vec2f, GRAPH_SAMPLE_COUNT> points; // from the oldest to the newest
     engine->samples().snapshot_locked(points.data(), count);
 
-    // TODO: remap to a small window so that there is space left for the text
     // Samples are already in [-1, 1]: this is only a zoom
     auto scale = display_scale.Get();
     vec2f offset = {};
@@ -83,28 +82,48 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
         driver.DrawLine(point1.x(), point1.y(), point2.x(), point2.y(), color);
     }
 
+    const ModelInfo &model = MODELS[patch->digital_model];
+    driver.DrawString(TEXT_X, 8, model.name, font_small, palette::TEXT);
+
+    // TODO: the rest of the text is only for debug. Show each value only when it is
+    // useful, for example while turning its knob
     FixedCapStr<16> text;
 
+    constexpr const char *TYPE_NAMES[] = {"A1", "A2", "D"}; // same order as ModelType
+    text.Append("MS: ");
+    text.Append(TYPE_NAMES[static_cast<size_t>(patch->model_type)]);
+    driver.DrawString(TEXT_X, display::HEIGHT - 2*ROW_H, text.Cstr(), font_small, palette::TEXT);
+
+    text.Clear();
     text.Append("DS: ");
     display_scale.AppentToString(text);
     driver.DrawString(TEXT_X, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
 
-    const ModelInfo &model = MODELS[patch->digital_model];
+    // Values set with P1 and P2, for the model they control now
     const DigitalPatch &digital = patch->digital[patch->digital_model];
+    float value1 = digital.base[digital.p1];
+    float value2 = digital.p2 != NO_PARAM ? digital.base[digital.p2] : 0.0f;
+    bool has_value2 = digital.p2 != NO_PARAM;
+
+    if (patch->model_type != ModelType::Digital) {
+        const AnalogPatch &analog =
+            patch->model_type == ModelType::Analog1 ? patch->analog1 : patch->analog2;
+        value1 = analog.a;
+        value2 = analog.b;
+        has_value2 = true;
+    }
 
     text.Clear();
     text.Append("P1: ");
-    text.AppendFloat(digital.base[digital.p1]);
+    text.AppendFloat(value1);
     driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - 2*ROW_H, text.Cstr(), font_small, palette::TEXT);
 
-    if (digital.p2 != NO_PARAM) {
+    if (has_value2) {
         text.Clear();
         text.Append("P2: ");
-        text.AppendFloat(digital.base[digital.p2]);
+        text.AppendFloat(value2);
         driver.DrawString(TEXT_X + display::WIDTH/2, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);
     }
-
-    driver.DrawString(TEXT_X + display::WIDTH/2, 2*ROW_H, model.name, font_small, palette::TEXT);
 
     const uint32_t now = System::GetNow();
     const uint32_t resets = engine->reset_count();
@@ -117,7 +136,7 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     }
 
     if (show_reset) {
-        driver.DrawString(TEXT_X, 8, "Unstable: model reset", font_small, palette::WARNING);
+        driver.DrawString(TEXT_X, 8 + ROW_H, "Unstable: model reset", font_small, palette::WARNING);
     }
 }
 

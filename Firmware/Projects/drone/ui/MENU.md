@@ -14,14 +14,18 @@ From now on, these encoders will be referred to as:
 - `A1`: Analog model 1
 - `A2`: Analog model 2
 - `D`: Digital model
+
 These modes decide which model _is currently receiving_ the inputs from
-`P1` and `P2`.
+`P1`, `P2` and the input CVs. In `A1` and `A2` they control the digipots of that analog
+model (not connected yet).
 All three models are executed in parallel and are always producing output CVs.
 
-Turning `MS` does nothing yet: for now the module always stays in `D`.
+The screen always shows the digital model: the analog ones have their own outputs,
+which the microcontroller does not see.
 
 Pressing the `MS` button opens a list which lets the user choose the *digital*
-model to run and display, used when `MS = D`; it starts from the model in use.
+model to run and display; it starts from the model in use. Choosing one also
+switches to `D`.
 
 ## Choosing the parameters
 After a model is chosen, two pages let the user pick which of its parameters are
@@ -50,7 +54,7 @@ automatically from the parameters of the model, so that they don't clip.
 
 ## Parameter knobs `P1` and `P2`
 The parameter knobs control the values of the two editable parameters
-of the selected model.
+of the model selected with `MS`.
 Since these are encoders, the parameters are edited only by increments
 and not by the "angle" of the encoder
 (it doesn't really make sense to talk about the encoder angle).

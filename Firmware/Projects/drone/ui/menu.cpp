@@ -71,8 +71,8 @@ bool GraphPage::OnMenuEncoderActivityChanged(bool is_currently_active) {
 }
 
 bool GraphPage::OnMenuEncoderTurned(int16_t turns, uint16_t stepsPerRevolution) {
-    //TODO: IMPLEMENT model switching (A/D)
-    return false;
+    patch->switch_type(turns);
+    return true;
 }
 
 bool GraphPage::OnValueEncoderActivityChanged(bool is_currently_active) {

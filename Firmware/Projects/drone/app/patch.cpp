@@ -33,6 +33,11 @@ PatchState::PatchState() {
     }
 }
 
+void PatchState::switch_type(int ticks) {
+    constexpr int LAST = static_cast<int>(ModelType::NUM_MODEL_TYPES) - 1;
+    model_type = static_cast<ModelType>(std::clamp(static_cast<int>(model_type) + ticks, 0, LAST));
+}
+
 void PatchState::turn_knob(Knob knob, int ticks) {
     const auto amount = static_cast<float>(ticks);
 
