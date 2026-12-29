@@ -4,10 +4,10 @@
 
 #include "vecmath.hpp"
 
-namespace math {
-/** Default integration step used by continuous models */
-constexpr float DEFAULT_DT = 0.01f;
+// Models that the firmware does not use yet.
+// The ones in use are in ../models/model_list.hpp.
 
+namespace math {
 /**
  * @brief Runge-Kutta 4 implementation for N-valued float vectors.
  */
@@ -118,27 +118,6 @@ class Chua : public ContinuousModel<vec3f> {
 
     [[nodiscard]] float chua_diode(float x) const;
     [[nodiscard]] vec3f gradient(vec3f state) const override;
-};
-
-class Sprott : public ContinuousModel<vec3f> {
-  public:
-    float a = 2.07, b = 1.79;
-
-    [[nodiscard]] vec3f gradient(vec3f) const override;
-};
-
-class Rossler : public ContinuousModel<vec3f> {
-  public:
-    float a = 0.2, b = 0.2, c = 5.7;
-
-    [[nodiscard]] vec3f gradient(vec3f) const override;
-};
-
-class Halvorsen : public ContinuousModel<vec3f> {
-  public:
-    float a = 1.89;
-
-    [[nodiscard]] vec3f gradient(vec3f) const override;
 };
 
 class Lorentz : public ContinuousModel<vec3f> {
