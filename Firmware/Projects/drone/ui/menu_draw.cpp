@@ -43,9 +43,9 @@ struct ScrollWindow {
     uint8_t visible; // number of visible rows
 };
 
-constexpr ScrollWindow scroll_window(uint8_t idx, size_t n, size_t item_count) {
+constexpr ScrollWindow scroll_window(uint8_t idx, size_t n, size_t max_rows) {
     const uint8_t count = static_cast<uint8_t>(n);
-    const uint8_t visible = count < item_count ? count : item_count;
+    const uint8_t visible = count < max_rows ? count : max_rows;
 
     uint8_t centered = visible > 0 ? static_cast<uint8_t>(idx-(visible-1)) : 0;
     if (idx < visible-1 || visible == 0) {
@@ -121,25 +121,29 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     }
 }
 
+/// Draws a list of items from `first_y` down, with a rectangle around the selected one.
+/// If they don't all fit on the screen, the list scrolls to keep it visible.
+static void draw_items(display::DisplayDriver &driver, const AbstractMenu::ItemConfig *items,
+                       size_t count, uint8_t selected, int16_t first_y) {
+    constexpr int16_t RECT_X = 2;
+    constexpr int16_t RECT_W = display::WIDTH - 5;
+    constexpr int16_t RECT_H = ROW_H - 2;
+
+    const auto win = scroll_window(selected, count, (display::HEIGHT - first_y) / ROW_H);
+
+    for (uint8_t r = 0; r < win.visible; r++) {
+        driver.DrawString(TEXT_X, first_y + r * ROW_H, items[win.first + r].text, font,
+                          palette::TEXT);
+    }
+    driver.DrawRect(RECT_X, first_y + win.sel_row * ROW_H - 2, RECT_W, RECT_H,
+                    palette::SELECTION);
+}
+
 void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
-    const auto win = scroll_window(GetSelectedItemIdx(), menu_items.size(), ITEM_COUNT);
-
-    //TODO: test/verify these values
-    constexpr uint16_t RECT_X    = 2;
-    constexpr uint16_t RECT_W    = display::WIDTH - 5;
-    constexpr uint16_t RECT_H    = ROW_H - 2;  
-    constexpr uint16_t FIRST_ROW_Y = 8;
-
-    for (uint16_t r = 0; r < win.visible; r++) {
-        driver.DrawString(TEXT_X, FIRST_ROW_Y + r * ROW_H,
-                        menu_items[win.first + r].text, font, palette::TEXT);
-    }
-    // Selection rectangle aligned to the selected row
-    driver.DrawRect(RECT_X, FIRST_ROW_Y + win.sel_row * ROW_H - 2,
-                    RECT_W, RECT_H, palette::SELECTION);
-    }
+    draw_items(driver, menu_items.data(), menu_items.size(), GetSelectedItemIdx(), 8);
+}
 
 
 // NOTE: not used yet
@@ -152,25 +156,20 @@ void OptionsMenu::Draw(const UiCanvasDescriptor &canvas) {
 
 void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
     auto& driver = DisplayFrom<display::BPP>(canvas);
-    
+
     // Header in the top-left corner
     driver.DrawString(TEXT_X, 4, isP1 ? "P1" : "P2", font, palette::TEXT);
 
-    //TODO: test/verify these values
-    constexpr int16_t RECT_X      = 2;
-    constexpr int16_t RECT_W      = display::WIDTH - 5;
-    constexpr int16_t RECT_H      = ROW_H - 2;
-    constexpr int16_t FIRST_ROW_Y = 32;
+    if (!isP1) {
+        // This parameter can't be selected here
+        const uint8_t taken = patch->digital[patch->digital_model].p1;
 
-    // Scroll window computed on the ACTIVE item count (1, 2 or 3),
-    // not on the array capacity ITEM_COUNT.
-    const auto win = scroll_window(GetSelectedItemIdx(), active_items, ITEM_COUNT);
-    for (uint8_t r = 0; r < win.visible; r++) {
-        driver.DrawString(TEXT_X, FIRST_ROW_Y + r * ROW_H,
-            menu_items[win.first + r].text, font, palette::TEXT);
+        FixedCapStr<24> text;
+        text.Append("P1 controls ");
+        text.Append(MODELS[patch->digital_model].params[taken].name);
+        driver.DrawString(TEXT_X + display::WIDTH/4, 8, text.Cstr(), font_small, palette::TEXT);
     }
 
-    // Selection rectangle aligned to the selected row
-    driver.DrawRect(RECT_X, FIRST_ROW_Y + win.sel_row * ROW_H - 2,
-                    RECT_W, RECT_H, palette::SELECTION);
+    // `active_items` and not the array capacity ITEM_COUNT
+    draw_items(driver, menu_items.data(), active_items, GetSelectedItemIdx(), 32);
 }

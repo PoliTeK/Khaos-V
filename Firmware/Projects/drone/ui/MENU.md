@@ -37,6 +37,7 @@ changes nothing. Each model remembers its own parameters and assignments.
 `P1` and `P2` never control the same parameter:
 - if `P1` takes the parameter of `P2`, the two are swapped;
 - `P2` cannot take the parameter of `P1`: pressing `MS` does nothing.
+  The page of `P2` shows which parameter `P1` controls.
 
 If the model has a single parameter, the `P2` page is skipped and `P2` does nothing.
 
