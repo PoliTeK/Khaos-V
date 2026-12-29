@@ -142,6 +142,7 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
 
 /// Draws a list of items from `first_y` down, with a rectangle around the selected one.
 /// If they don't all fit on the screen, the list scrolls to keep it visible.
+/// Items with a value show it on the right.
 static void draw_items(display::DisplayDriver &driver, const AbstractMenu::ItemConfig *items,
                        size_t count, uint8_t selected, int16_t first_y) {
     constexpr int16_t RECT_X = 2;
@@ -151,8 +152,15 @@ static void draw_items(display::DisplayDriver &driver, const AbstractMenu::ItemC
     const auto win = scroll_window(selected, count, (display::HEIGHT - first_y) / ROW_H);
 
     for (uint8_t r = 0; r < win.visible; r++) {
-        driver.DrawString(TEXT_X, first_y + r * ROW_H, items[win.first + r].text, font,
-                          palette::TEXT);
+        const auto &item = items[win.first + r];
+        const int16_t y = first_y + r * ROW_H;
+        driver.DrawString(TEXT_X, y, item.text, font, palette::TEXT);
+
+        if (item.type == AbstractMenu::ItemType::valueItem) {
+            FixedCapStr<16> value;
+            item.asMappedValueItem.valueToModify->AppentToString(value);
+            driver.DrawString(TEXT_X + display::WIDTH/2, y, value.Cstr(), font, palette::TEXT);
+        }
     }
     driver.DrawRect(RECT_X, first_y + win.sel_row * ROW_H - 2, RECT_W, RECT_H,
                     palette::SELECTION);
@@ -165,12 +173,13 @@ void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
 }
 
 
-// NOTE: not used yet
 void OptionsMenu::Draw(const UiCanvasDescriptor &canvas) {
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
-    // TODO: implement drawing
-    (void)driver;
+    // The options belong to this model
+    driver.DrawString(TEXT_X, 4, MODELS[patch->digital_model].name, font, palette::TEXT);
+
+    draw_items(driver, menu_items.data(), menu_items.size(), GetSelectedItemIdx(), 32);
 }
 
 void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {

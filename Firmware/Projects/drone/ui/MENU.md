@@ -52,6 +52,18 @@ At 1, the whole output range fits the screen.
 `DS` only affects the display. The scale of the output CVs is computed
 automatically from the parameters of the model, so that they don't clip.
 
+## Options
+Pressing `DS` opens the options of the current digital model:
+- turning `MS` selects an option;
+- turning `DS` changes its value;
+- pressing `DS` closes the page.
+
+| Option | Effect |
+|---|---|
+| Speed | Multiplies the speed of the model, from 0.25 to 4. It changes the pace of both the output CVs and the graph |
+
+Each model remembers its own options.
+
 ## Parameter knobs `P1` and `P2`
 The parameter knobs control the values of the two editable parameters
 of the model selected with `MS`.

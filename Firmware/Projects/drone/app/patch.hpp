@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "../engine/snapshot.hpp"
+#include "../khaos_defs.hpp"
 #include "../models/model_list.hpp"
 
 // The state set by the user, and the rules to change it.
@@ -31,6 +32,9 @@ struct DigitalPatch {
 
     /// Parameters controlled by each knob: positions in ModelInfo::params, or NO_PARAM
     uint8_t p1 = 0, p2 = NO_PARAM;
+
+    /// Multiplies ModelInfo::speed
+    param_t speed{0.25f, 4.0f, 1.0f, mapping_log, "x", 2};
 };
 
 /// Settings of an analog model: wiper positions in [0, 1], without the CVs

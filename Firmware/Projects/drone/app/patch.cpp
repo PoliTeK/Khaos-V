@@ -79,6 +79,7 @@ EngineSnapshot PatchState::make_snapshot(const CvValues &cv) const {
     EngineSnapshot snapshot;
     snapshot.model = digital_model;
     snapshot.params = digital_patch.base;
+    snapshot.speed = digital_patch.speed.Get();
 
     if (model_type == ModelType::Digital) {
         const ModelInfo &model = MODELS[digital_model];

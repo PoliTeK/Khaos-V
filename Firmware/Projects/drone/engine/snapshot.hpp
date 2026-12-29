@@ -13,5 +13,8 @@ struct EngineSnapshot {
 
     /// Final values: base set by the user + CVs
     ParamValues params = initial_params(MODELS[0]);
+
+    /// Multiplies ModelInfo::speed
+    float speed = 1.0f;
 };
 } // namespace khaos

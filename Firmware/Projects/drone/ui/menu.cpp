@@ -14,6 +14,7 @@ static GraphPage graph_page{nullptr, nullptr};
 static ModelListMenu model_list_menu{nullptr};
 static ParametersMenu parameters_menu_P1{nullptr, true};
 static ParametersMenu parameters_menu_P2{nullptr, false};
+static OptionsMenu options_menu{nullptr};
 
 bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
                     const Engine &engine,
@@ -30,6 +31,8 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
 
     parameters_menu_P1.patch = &patch;
     parameters_menu_P2.patch = &patch;
+
+    options_menu.patch = &patch;
 
     display.GetPalette() = palette::get_palette();
 
@@ -76,7 +79,11 @@ bool GraphPage::OnMenuEncoderTurned(int16_t turns, uint16_t stepsPerRevolution) 
 }
 
 bool GraphPage::OnValueEncoderActivityChanged(bool is_currently_active) {
-    //TODO: Implement OptionsMenu
+    if (is_currently_active) {
+        menu_state = MenuState::ShowingOptions;
+        GetParentUI()->OpenPage(options_menu);
+        return true;
+    }
     return false;
 }
 
@@ -207,9 +214,25 @@ bool ParametersMenu::OnValueEncoderActivityChanged(bool is_currently_active) {
     return true;
 }
 
-OptionsMenu::OptionsMenu() {
-    menu_items[0].type = ItemType::valueItem;
-    menu_items[0].text = "Prova Opzioni";
+OptionsMenu::OptionsMenu(PatchState *patch) : patch(patch) {}
 
+void OptionsMenu::OnShow() {
+    menu_items[0].text = "Speed";
+    menu_items[0].type = AbstractMenu::ItemType::valueItem;
+    menu_items[0].asMappedValueItem.valueToModify = &patch->digital[patch->digital_model].speed;
+
+    // MS selects an option and DS changes its value, so there is no need to "enter" it
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);
+}
+
+bool OptionsMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
+    // don't propagate events to previous pages
+    return true;
+}
+
+bool OptionsMenu::OnValueEncoderActivityChanged(bool is_currently_active) {
+    if (is_currently_active) {
+        Close();
+    }
+    return true;
 }

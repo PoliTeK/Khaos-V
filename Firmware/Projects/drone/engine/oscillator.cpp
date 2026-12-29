@@ -25,15 +25,19 @@ static vec3f rk4(const ModelInfo &model, vec3f x, const ParamValues &p, float dt
 void Oscillator::init(const ModelInfo &model, float sample_rate) {
     model_ = &model;
     params_ = initial_params(model);
+    sample_rate_ = sample_rate;
 
-    const float sample_dt = model.speed / sample_rate;
-    substeps_ = std::max<size_t>(1, std::ceil(sample_dt / MAX_DT));
-    dt_ = sample_dt / static_cast<float>(substeps_);
-
+    set_speed(1.0f);
     reset();
 }
 
 void Oscillator::set_params(const ParamValues &params) { params_ = params; }
+
+void Oscillator::set_speed(float multiplier) {
+    const float sample_dt = model_->speed * multiplier / sample_rate_;
+    substeps_ = std::max<size_t>(1, std::ceil(sample_dt / MAX_DT));
+    dt_ = sample_dt / static_cast<float>(substeps_);
+}
 
 void Oscillator::reset() { state_ = model_->x0; }
 

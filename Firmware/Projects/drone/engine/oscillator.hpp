@@ -16,6 +16,9 @@ class Oscillator {
 
     void set_params(const ParamValues &params);
 
+    /// Changes the speed. At 1, the model runs at ModelInfo::speed.
+    void set_speed(float multiplier);
+
     /// Goes back to the starting point, keeping the parameters.
     void reset();
 
@@ -29,6 +32,7 @@ class Oscillator {
     const ModelInfo *model_ = nullptr;
     ParamValues params_{};
     math::vec3f state_{};
+    float sample_rate_ = 1.0f;
 
     /// Each output sample takes `substeps_` integration steps of `dt_`
     size_t substeps_ = 1;

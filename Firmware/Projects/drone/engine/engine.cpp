@@ -48,6 +48,7 @@ void Engine::process(uint16_t **out, size_t size) {
 
     Oscillator &oscillator = oscillators_[snapshot.model];
     oscillator.set_params(snapshot.params);
+    oscillator.set_speed(snapshot.speed);
 
     Normalization &norm = normalizations_[snapshot.model];
     const Normalization target = model.normalization(snapshot.params);
