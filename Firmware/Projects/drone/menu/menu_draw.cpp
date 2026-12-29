@@ -66,7 +66,7 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
         auto point2 = map_to_screen(points[i+1], offset, scale);
 
         driver.DrawLine(point1.x(), point1.y(), point2.x(), point2.y(),
-                        palette::TEXT);
+                        palette::GRAPH);
 
         // prepare for the next cycle
         point1 = point2;
@@ -113,7 +113,7 @@ void ModelListMenu::Draw(const UiCanvasDescriptor &canvas) {
     }
     // Selection rectangle aligned to the selected row
     driver.DrawRect(RECT_X, FIRST_ROW_Y + win.sel_row * ROW_H - 2,
-                    RECT_W, RECT_H, palette::TEXT);
+                    RECT_W, RECT_H, palette::SELECTION);
     }
 
 
@@ -147,5 +147,5 @@ void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
 
     // Selection rectangle aligned to the selected row
     driver.DrawRect(RECT_X, FIRST_ROW_Y + win.sel_row * ROW_H - 2,
-                    RECT_W, RECT_H, palette::TEXT);
+                    RECT_W, RECT_H, palette::SELECTION);
 }

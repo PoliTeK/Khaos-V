@@ -1,6 +1,7 @@
 #include "menu.hpp"
 #include "../io/inputs.hpp"
 #include "../io/display/display.hpp"
+#include "palette.hpp"
 #include "st7789/st7789_ui.h"
 
 using namespace daisy;
@@ -29,6 +30,8 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
 
     parameters_menu_P1.patch = &patch;
     parameters_menu_P2.patch = &patch;
+
+    display.GetPalette() = palette::get_palette();
 
     // The display timer sets the refresh rate (see DISPLAY_REFRESH_RATE), so the
     // canvas must not add its own minimum time between frames.
