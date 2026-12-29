@@ -25,6 +25,9 @@ static_assert(GRAPH_SAMPLE_COUNT % palette::GRAPH_SHADES == 0);
 /// How long the message about a model reset stays on screen
 constexpr uint32_t RESET_MESSAGE_TIME = 2000; // ms
 
+/// How long the notice about the digipots stays on screen after the start
+constexpr uint32_t DIGIPOT_NOTICE_TIME = 5000; // ms
+
 // Map normalized coordinates (x, y in [-1, 1]) to screen coordinates
 // (x in [0, WIDTH-1] and y [0, HEIGHT-1]), flipping y as well.
 inline math::vec<2, int16_t> map_to_screen(vec2f nc, vec2f offset = {}, float scale = 1.0f) {
@@ -129,8 +132,21 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
         show_reset = false;
     }
 
+    if (now - start_time >= DIGIPOT_NOTICE_TIME) {
+        starting = false;
+    }
+
+    // Messages, below the name of the model
+    int16_t message_y = 8 + ROW_H;
+
     if (show_reset) {
-        driver.DrawString(TEXT_X, 8 + ROW_H, "Unstable: model reset", font_small, palette::WARNING);
+        driver.DrawString(TEXT_X, message_y, "Unstable: model reset", font_small, palette::WARNING);
+        message_y += ROW_H;
+    }
+
+    // In A1 and A2 it always stays, because P1 and P2 have no effect
+    if (!digipots_found && (starting || patch->model_type != ModelType::Digital)) {
+        driver.DrawString(TEXT_X, message_y, "Digipots not found", font_small, palette::WARNING);
     }
 }
 

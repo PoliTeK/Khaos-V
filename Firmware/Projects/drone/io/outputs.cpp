@@ -3,6 +3,7 @@
 #include "../khaos_defs.hpp"
 #include "digipot/digipot.hpp"
 #include "display/display.hpp"
+#include "i2c_utils.hpp"
 #include "st7789/color565.h"
 #include "st7789/st7789_display.h"
 #include "st7789/st7789_panel.h"
@@ -43,6 +44,11 @@ void OutputHandles::select_led(size_t index) {
     for (size_t i = 0; i < leds.size(); i++) {
         leds[i].Write(i == index);
     }
+}
+
+bool OutputHandles::check_digipots() {
+    auto result = i2c_check_addr(i2c, io::I2C_DIGIPOT_ADDRESS);
+    return result == I2CResult::OK;
 }
 
 OutputHandles::Result OutputHandles::init_peripherals() {

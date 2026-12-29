@@ -59,6 +59,7 @@ int main() {
     daisy::UiEventQueue ui_event_queue;
     io::InputHandles input{ui_event_queue};
     io::OutputHandles output;
+    bool use_digipots;
 
 #ifdef DEBUG
     hw.StartLog(true);
@@ -105,19 +106,21 @@ int main() {
             goto bad_init;
     }
 
-    // TODO: re-enable when the digipots are connected
-    // hw.Print("%s Check digipots: ", LOG_LABEL);
-    // if (i2c_check_addr(i2c_handle, khaos::io::I2C_DIGIPOT_ADDRESS) == I2CHandle::Result::OK) {
-    //     hw.PrintLine("%s", LOG_OK);
-    // } else {
-    //     hw.PrintLine("%s", LOG_ERROR);
-    //     goto bad_init;
-    // }
+    use_digipots = output.check_digipots();
+    hw.Print("%s Check digipots: ", LOG_LABEL);
+    if (use_digipots) {
+        hw.PrintLine("%s", LOG_OK);
+    } else {
+        // Not fatal: the digital model works without them.
+        // The graph page shows a notice.
+        hw.PrintLine("%s", LOG_ERROR);
+        hw.PrintLine("... Skipping digipot transactions");
+    }
 
     // this can't fail the first time it's called
     hw.PrintLine("%s UI initialization: ", LOG_LABEL);
     if (khaos::init_ui(ui_handle, ui_event_queue,
-         patch, engine, output.display)) {
+         patch, engine, output.display, use_digipots)) {
         hw.PrintLine("%s", LOG_OK);
     } else {
         hw.PrintLine("%s", LOG_ERROR);
@@ -142,8 +145,9 @@ int main() {
             output.select_led(static_cast<size_t>(patch.model_type));
             output.backlight.Set(patch.backlight.Get() / 100.0f);
 
-            // TODO: re-enable when the digipots are connected
-            // write_outputs(output, cv);
+            if (use_digipots) {
+                write_outputs(output, cv);
+            }
         }
 
         // Update UI and refresh display

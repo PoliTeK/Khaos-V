@@ -18,7 +18,7 @@ static OptionsMenu options_menu{nullptr};
 
 bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
                     const Engine &engine,
-                    display::DisplayDriver& display) {
+                    display::DisplayDriver& display, bool digipots_found) {
     // ensure this wasn't initialized already
     if (graph_page.patch != nullptr) {
         return false;
@@ -26,6 +26,8 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
 
     graph_page.patch = &patch;
     graph_page.engine = &engine;
+    graph_page.digipots_found = digipots_found;
+    graph_page.start_time = System::GetNow();
 
     model_list_menu.patch = &patch;
 

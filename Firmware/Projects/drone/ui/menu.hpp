@@ -11,9 +11,10 @@
 namespace khaos {
     /// Initializes the UI. `patch` is the state that the UI displays and modifies.
     /// `engine` provides the samples of the graph and tells when a model is reset.
+    /// If `digipots_found` is false, the graph page shows a notice.
     bool init_ui(daisy::UI &ui, daisy::UiEventQueue &queue, PatchState& patch,
-                 const Engine& engine,
-                display::DisplayDriver& display);
+                 const Engine& engine, display::DisplayDriver& display,
+                 bool digipots_found);
 
     class ModelListMenu : public daisy::AbstractMenu {
         private:
@@ -117,6 +118,12 @@ namespace khaos {
         /// When the last reset was seen, in ms
         uint32_t reset_time = 0;
         bool show_reset = false;
+
+        bool digipots_found = true;
+        /// When the UI started, in ms
+        uint32_t start_time = 0;
+        /// True during the first seconds after the start
+        bool starting = true;
 
         /// Zoom of the graph: at 1, the full output range fits the screen
         param_t display_scale{

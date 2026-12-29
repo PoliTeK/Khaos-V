@@ -19,7 +19,7 @@ Three LEDs show the current mode, one for each.
 
 These modes decide which model _is currently receiving_ the inputs from
 `P1`, `P2` and the input CVs. In `A1` and `A2` they control the digipots of that analog
-model (not connected yet).
+model.
 All three models are executed in parallel and are always producing output CVs.
 
 The screen always shows the digital model: the analog ones have their own outputs,
@@ -83,3 +83,7 @@ The graph page shows the values set with the encoders, without the CVs.
 ## Messages
 - `Unstable: model reset`: the model diverged and was restarted from its starting
   point. This can happen when its parameters change while it is running.
+- `Digipots not found`: the digipots did not answer when the module was turned on,
+  so `P1`, `P2` and the CVs cannot control the analog models.
+  It is shown for 5 seconds at the start, and always in `A1` and `A2`.
+  The digital model works normally.

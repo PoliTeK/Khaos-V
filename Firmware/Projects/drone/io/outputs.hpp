@@ -53,6 +53,10 @@ namespace khaos::io {
         /// - Display + SPI + backlight
         Result init_peripherals();
 
+        /// Checks whether the digipots are reachable by
+        /// issuing a transaction to their address.
+        bool check_digipots();
+
         /// Turns on one LED and turns off the others.
         void select_led(size_t index);
 
