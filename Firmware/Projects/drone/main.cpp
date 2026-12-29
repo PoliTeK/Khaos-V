@@ -19,7 +19,7 @@
 #include "app/patch.hpp"
 #include "engine/engine.hpp"
 
-#include "menu/menu.hpp"
+#include "ui/menu.hpp"
 
 using namespace daisy;
 using namespace khaos;
