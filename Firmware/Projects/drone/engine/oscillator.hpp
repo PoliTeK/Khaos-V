@@ -12,8 +12,7 @@ class Oscillator {
     /// Must be called before any other function.
     /// @param model Must outlive the oscillator
     /// @param sample_rate Output samples per second
-    /// @param speed Model time that passes in one second of output
-    void init(const ModelInfo &model, float sample_rate, float speed);
+    void init(const ModelInfo &model, float sample_rate);
 
     void set_params(const ParamValues &params);
 

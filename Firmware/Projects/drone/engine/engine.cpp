@@ -27,7 +27,7 @@ bool Engine::init() {
     }
 
     for (size_t i = 0; i < NUM_MODELS; i++) {
-        oscillators_[i].init(MODELS[i], static_cast<float>(OUTPUT_SAMPLE_RATE), MODEL_SPEED);
+        oscillators_[i].init(MODELS[i], static_cast<float>(OUTPUT_SAMPLE_RATE));
         normalizations_[i] = MODELS[i].normalization(initial_params(MODELS[i]));
     }
     return true;

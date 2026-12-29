@@ -43,7 +43,7 @@ To add a digital model:
    so that `(state - center) / half_range` stays within [-1, 1] on x and y.
    It receives the parameters, because the size usually depends on them.
 3. Add an entry to `MODELS`: name, parameters (name, min, max, initial value),
-   starting point and the two functions. A model has at most `MAX_PARAMS` parameters.
+   starting point, speed and the two functions. A model has at most `MAX_PARAMS` parameters.
 4. Run `make map` in `../sweep` to find where the model diverges and choose the limits,
    then `make check` to verify them, together with the normalization.
 

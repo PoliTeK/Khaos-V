@@ -15,9 +15,8 @@ using namespace khaos;
 
 /* --- Settings ------------------------------------------------------------ */
 
-// Same as the firmware (OUTPUT_SAMPLE_RATE and MODEL_SPEED in drone/khaos_defs.hpp)
+// Same as the firmware (OUTPUT_SAMPLE_RATE in drone/khaos_defs.hpp)
 constexpr float SAMPLE_RATE = 2048.0f;
-constexpr float SPEED = 3.0f;
 
 /// Length of each run, in seconds of output
 constexpr float RUN_SECONDS = 200.0f;
@@ -75,7 +74,7 @@ struct Result {
 
 Result simulate(const ModelInfo &model, const ParamValues &params) {
     Oscillator osc;
-    osc.init(model, SAMPLE_RATE, SPEED);
+    osc.init(model, SAMPLE_RATE);
     osc.set_params(params);
 
     constexpr auto STEPS = static_cast<size_t>(RUN_SECONDS * SAMPLE_RATE);
@@ -217,6 +216,11 @@ bool check_info(const ModelInfo &model) {
     }
     if (model.num_params < 1 || model.num_params > MAX_PARAMS) {
         std::printf("FAIL info: num_params must be between 1 and %zu\n", MAX_PARAMS);
+        return false;
+    }
+
+    if (!(model.speed > 0.0f)) {
+        std::printf("FAIL info: speed must be positive\n");
         return false;
     }
 

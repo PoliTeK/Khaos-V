@@ -22,11 +22,11 @@ static vec3f rk4(const ModelInfo &model, vec3f x, const ParamValues &p, float dt
     return x + dt * (k1 + 2.0f * k2 + 2.0f * k3 + k4) / 6.0f;
 }
 
-void Oscillator::init(const ModelInfo &model, float sample_rate, float speed) {
+void Oscillator::init(const ModelInfo &model, float sample_rate) {
     model_ = &model;
     params_ = initial_params(model);
 
-    const float sample_dt = speed / sample_rate;
+    const float sample_dt = model.speed / sample_rate;
     substeps_ = std::max<size_t>(1, std::ceil(sample_dt / MAX_DT));
     dt_ = sample_dt / static_cast<float>(substeps_);
 

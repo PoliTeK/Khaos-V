@@ -28,9 +28,6 @@ namespace khaos {
     /// DAC output target sample rate.
     constexpr uint32_t OUTPUT_SAMPLE_RATE = 2048; // per second
 
-    /// Speed of the digital models: model time that passes in one second.
-    constexpr float MODEL_SPEED = 3.0f;
-
     // NOTE: the audio callback is called roughly OUTPUT_SAMPLE_RATE/OUTBUT_BUFFER_SIZE times per second,
     // meaning that if this value is too small there will be a noticeable latency from inputs to outputs.
     void output_dma_callback(uint16_t **out, size_t size);

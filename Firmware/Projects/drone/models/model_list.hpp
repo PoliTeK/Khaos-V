@@ -74,6 +74,7 @@ inline constexpr ModelInfo MODELS[] = {
                     {"b", 0.05f, 1.00f, 0.2f},
                     {"c", 3.00f, 15.0f, 5.7f}}},
         .x0 = {1.0f, 1.0f, 1.0f},
+        .speed = 3.0f,
         .gradient = rossler_gradient,
         .normalization = rossler_normalization,
     },
@@ -83,6 +84,7 @@ inline constexpr ModelInfo MODELS[] = {
         .params = {{{"a", 1.40f, 2.60f, 1.89f}}},
         // Not (1, 1, 1): with x = y = z the model decays to zero
         .x0 = {1.0f, 0.0f, 0.0f},
+        .speed = 1.5f, // at 3 it loops about 4 times faster than the others
         .gradient = halvorsen_gradient,
         .normalization = halvorsen_normalization,
     },
@@ -91,6 +93,7 @@ inline constexpr ModelInfo MODELS[] = {
         .num_params = 2,
         .params = {{{"a", 0.0f, 4.0f, 2.07f}, {"b", 0.0f, 4.0f, 1.79f}}},
         .x0 = {1.0f, 1.0f, 1.0f},
+        .speed = 3.0f,
         .gradient = sprott_gradient,
         .normalization = sprott_normalization,
     },

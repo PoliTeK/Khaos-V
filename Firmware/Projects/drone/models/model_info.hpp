@@ -39,6 +39,10 @@ struct ModelInfo {
     /// Starting point
     math::vec3f x0;
 
+    /// Model time that passes in one second of output. It sets the pace of the
+    /// output CVs: at the same speed, some models are much faster than others.
+    float speed = 1.0f;
+
     /// Time derivative of the state
     math::vec3f (*gradient)(math::vec3f state, const ParamValues &p);
 
