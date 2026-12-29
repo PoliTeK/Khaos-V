@@ -1,14 +1,11 @@
 /* Khaos-V */
 /* PoliTeK 2026*/
 
-// This file contains code specialized for the final revision of the project layout.
-// To prototype new code, use prototype/prototype.cpp
+// Initialization and main loop. See README.md for an overview.
 
-#include <atomic>
 #include <limits>
 
 #include <daisy_seed.h>
-#include <dev/oled_ssd130x.h>
 
 #include "io/digipot/digipot.hpp"
 #include "khaos_defs.hpp"
@@ -17,6 +14,7 @@
 #include "io/outputs.hpp"
 
 #include "app/patch.hpp"
+#include "app/timers.hpp"
 #include "engine/engine.hpp"
 
 #include "ui/menu.hpp"
@@ -31,12 +29,6 @@ constexpr const char *LOG_OK    = "SUCCESS";
 
 /* --- Definitions --------------------------------------------------------- */
 
-/// @brief Initializes timers
-void init_timers();
-
-void input_timer_callback(void *data);
-void display_refresh_callback(void *data);
-
 /// Converts the raw ADC readings to the range [0, 1]
 CvValues normalize_cvs(const io::RawInputData& in);
 
@@ -47,19 +39,11 @@ void write_outputs(io::OutputHandles& output, const CvValues& cv);
 
 /* --- Global variables ---------------------------------------------------- */
 
-/// TIM3: 16-bit timer
-static TimerHandle input_timer;
-/// TIM4: 16-bit timer
-static TimerHandle display_timer;
-
 /// State set by the user. Owner: main loop
 static PatchState patch;
 
 /// Runs the digital models. Shared by the main loop and output_dma_callback
 static Engine engine;
-
-static std::atomic_bool display_pending_refresh{false};
-static std::atomic_bool input_pending_refresh{false};
 
 /* --- Main code ----------------------------------------------------------- */
 
@@ -143,7 +127,7 @@ int main() {
 
     while (true) {
         // Process input data if new data is available
-        if (input_pending_refresh.exchange(false, std::memory_order_acquire)) {
+        if (take_input_tick()) {
             // Encoder events go to the UI, which updates the patch
             const CvValues cv = normalize_cvs(input.read_inputs());
 
@@ -154,15 +138,14 @@ int main() {
         }
 
         // Update UI and refresh display
-        if (display_pending_refresh.exchange(false, std::memory_order_acquire)) {
+        if (take_display_tick()) {
             ui_handle.Process();
         }
     }
 
 bad_init:
     output.dac.Stop();
-    display_timer.DeInit();
-    input_timer.DeInit();
+    stop_timers();
 
 halt:
     hw.SetLed(true);
@@ -174,51 +157,6 @@ halt:
     while (true) {
         __WFE(); // low powah
     }
-}
-
-// TODO: split
-/**
- *  The DAC uses the TIM6 timer, which doesn't clash with the other timers we use.
- */
-void init_timers() {
-    TimerHandle::Config config;
-
-    /*
-        Calculations:
-        - 16 bit timer => counts up to 2^16 - 1 = 65'536
-        - Timer base frequency: 200 MHz
-          this would overflow multiple times in one second
-        - With 3999 prescaler, the frequency becomes 200 MHz / (1 + 3999) = 50 kHz
-          So, in one second, the counter goes up by 50'000, safely below the overflow limit
-        - INPUT_SAMPLE_RATE might be about 50 Hz (we will tune it)
-          With this value, the period becomes 50 kHz / 50 Hz = 10'000 counts
-        - DISPLAY_REFRESH_RATE might be 30 Hz or even lower, but still greater than 1
-          Because of this, the display timer won't overflow either.
-
-        The timer will reset the counter after this value.
-    */
-
-    constexpr uint32_t PRESCALER = 3999;
-
-    /* Input management timer */
-    config.dir = TimerHandle::Config::CounterDir::UP;
-    config.enable_irq = true; // needed for user callback
-    config.periph = TimerHandle::Config::Peripheral::TIM_3;
-    input_timer.Init(config);
-    input_timer.SetCallback(input_timer_callback);
-    input_timer.SetPrescaler(PRESCALER);
-    input_timer.SetPeriod(input_timer.GetFreq() / INPUT_SAMPLE_RATE);
-    input_timer.Start();
-
-    /* Display refresh timer */
-    config.dir = TimerHandle::Config::CounterDir::UP;
-    config.enable_irq = true; // needed for user callback
-    config.periph = TimerHandle::Config::Peripheral::TIM_4;
-    display_timer.Init(config);
-    display_timer.SetCallback(display_refresh_callback);
-    display_timer.SetPrescaler(PRESCALER); // avoids overflow since the timer is 16-bit
-    display_timer.SetPeriod(display_timer.GetFreq() / DISPLAY_REFRESH_RATE);
-    display_timer.Start();
 }
 
 /* --- Input processing (main-loop context only) --------------------------- */
@@ -241,14 +179,6 @@ void write_outputs(io::OutputHandles& output, const CvValues& cv) {
 
 
 /* --- Callbacks ----------------------------------------------------------- */
-
-void input_timer_callback(void *data) {
-    input_pending_refresh.store(true, std::memory_order_release);
-}
-
-void display_refresh_callback(void *data) {
-    display_pending_refresh.store(true, std::memory_order_release);
-}
 
 void khaos::output_dma_callback(uint16_t **out, size_t size) {
     engine.process(out, size);
