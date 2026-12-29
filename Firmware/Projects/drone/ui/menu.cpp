@@ -43,9 +43,9 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
     // AbstractMenu directly.
     UI::SpecialControlIds special_ids{
         // .okBttnId = io::ModelSelection,
-        // .cancelBttnId = io::DigitalScale,
+        // .cancelBttnId = io::DisplayScale,
         .menuEncoderId = io::ModelSelection,
-        .valueEncoderId = io::DigitalScale,
+        .valueEncoderId = io::DisplayScale,
     };
 
     ui.Init(queue, special_ids, {canvas_descriptor});
@@ -142,8 +142,8 @@ void param_select(void *context) {
     const Knob knob = menu.IsP1() ? Knob::P1 : Knob::P2;
 
     if (!patch.assign_param(knob, menu.GetSelectedItemIdx())) {
-        // P2 and P1 cannot reference the same model parameter
-        // TODO: optionally give an info message about this situation
+        // P2 and P1 cannot reference the same model parameter.
+        // The page of P2 shows which one is taken.
         return;
     }
 

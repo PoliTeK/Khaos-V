@@ -19,13 +19,13 @@ void InputHandles::init_peripherals() {
     adc.Start();
 
     // Encoders
-    const auto init_encoder = [this](InputId id, const pins::EncoderPins &p) {
+    const auto init_encoder = [this](EncoderId id, const pins::EncoderPins &p) {
         encoders[id].Init(p.a, p.b, p.button);
     };
     init_encoder(Parameter1, pins::ENCODER_PARAMETER1);
     init_encoder(Parameter2, pins::ENCODER_PARAMETER2);
     init_encoder(ModelSelection, pins::ENCODER_MODEL_SELECTION);
-    init_encoder(DigitalScale, pins::ENCODER_DISPLAY_SCALE);
+    init_encoder(DisplayScale, pins::ENCODER_DISPLAY_SCALE);
 }
 
 RawInputData InputHandles::read_inputs() {

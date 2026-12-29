@@ -10,18 +10,17 @@ namespace khaos::io {
     /// Does not necessarily match the number of ticks per full turn.
     constexpr uint16_t ROTARY_ENCODER_RANGE_TICKS = 32;
 
-    enum InputId : std::uint8_t {
-        // TODO: rename encoder ids for clarity
+    enum EncoderId : std::uint8_t {
         Parameter1,
         Parameter2,
         ModelSelection,
-        DigitalScale,
+        DisplayScale,
         NUM_ENCODERS
     };
 
     constexpr inline std::array<std::uint16_t, NUM_ENCODERS> ENCODER_IDS {
         Parameter1, Parameter2,
-        ModelSelection, DigitalScale
+        ModelSelection, DisplayScale
     };
     
     /**
