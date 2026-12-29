@@ -30,6 +30,10 @@ class Engine {
     /// Main loop: latest output samples, for the graph. Both axes are in [-1, 1].
     const sample_ring_t &samples() const { return samples_; }
 
+    /// Main loop: how many of the latest samples belong to the same trajectory.
+    /// It starts again from 0 when the model changes or is restarted.
+    uint32_t trace_length() const { return trace_length_.load(std::memory_order_acquire); }
+
     /// Main loop: how many times a model diverged and was restarted.
     uint32_t reset_count() const { return reset_count_.load(std::memory_order_relaxed); }
 
@@ -38,6 +42,7 @@ class Engine {
     /// Hands the snapshots from the main loop to the DAC callback
     TriBuf<EngineSnapshot> snapshots_;
     sample_ring_t samples_;
+    std::atomic<uint32_t> trace_length_{0};
     std::atomic<uint32_t> reset_count_{0};
 
     // --- Main loop ---
@@ -52,6 +57,7 @@ class Engine {
     /// Normalization in use for each model: follows the exact one gradually
     std::array<Normalization, NUM_MODELS> normalizations_{};
 
+    uint8_t current_model_ = 0;
     uint32_t sample_num_ = 0;
 };
 } // namespace khaos

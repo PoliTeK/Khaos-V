@@ -8,9 +8,11 @@ using namespace khaos;
 using math::vec2f;
 using math::vec3f;
 
-/// Samples sent to the graph every second
-constexpr uint32_t UI_SAMPLES_PER_SECOND = 32;
-constexpr uint32_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / UI_SAMPLES_PER_SECOND;
+/// One output sample out of this many goes to the graph
+constexpr uint32_t SAMPLE_DECIMATION = OUTPUT_SAMPLE_RATE / GRAPH_SAMPLE_RATE;
+
+static_assert((SAMPLE_DECIMATION & (SAMPLE_DECIMATION - 1)) == 0,
+    "must be a power of 2");
 
 /// Time the normalization takes to cover about 2/3 of a change.
 /// Without this, turning a knob would cause steps in the output CVs.
@@ -39,6 +41,11 @@ void Engine::process(uint16_t **out, size_t size) {
     const EngineSnapshot &snapshot = reader_.data();
     const ModelInfo &model = MODELS[snapshot.model];
 
+    if (snapshot.model != current_model_) {
+        current_model_ = snapshot.model;
+        trace_length_.store(0, std::memory_order_release);
+    }
+
     Oscillator &oscillator = oscillators_[snapshot.model];
     oscillator.set_params(snapshot.params);
 
@@ -54,6 +61,7 @@ void Engine::process(uint16_t **out, size_t size) {
             oscillator.reset();
             state = model.x0;
             reset_count_.fetch_add(1, std::memory_order_relaxed);
+            trace_length_.store(0, std::memory_order_release);
         }
 
         norm.center = norm.center + (target.center - norm.center) * SMOOTHING;
@@ -69,6 +77,7 @@ void Engine::process(uint16_t **out, size_t size) {
 
         if (sample_num_++ % SAMPLE_DECIMATION == 0) {
             samples_.push(vec2f{x, y});
+            trace_length_.fetch_add(1, std::memory_order_release);
         }
     }
 }

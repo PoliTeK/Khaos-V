@@ -7,8 +7,14 @@
 #include "sync/OverwriteRing.hpp"
 
 namespace khaos {
-    constexpr size_t GRAPH_SAMPLE_COUNT = 16;
-    constexpr size_t SAMPLE_RING_SIZE = GRAPH_SAMPLE_COUNT * 2;
+    /// Length of the graph trace: 4 seconds, at GRAPH_SAMPLE_RATE
+    constexpr size_t GRAPH_SAMPLE_COUNT = 256;
+    constexpr uint32_t GRAPH_SAMPLE_RATE = 64; // per second
+
+    // Since the sample ring is read safely by disabling interrupts temporarily,
+    // it does not need to be able to hold any more samples than what is
+    // required by the graph.
+    constexpr size_t SAMPLE_RING_SIZE = GRAPH_SAMPLE_COUNT;
     
     /// Refresh rate of the screen.
     /// Sending a frame takes about 75 ms, so more than 13 would drop frames.
