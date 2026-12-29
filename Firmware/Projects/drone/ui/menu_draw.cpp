@@ -6,6 +6,8 @@
 
 #include <util/oled_fonts.h>
 
+#include <algorithm>
+
 using namespace daisy;
 using namespace khaos;
 using namespace st7789;
@@ -16,6 +18,9 @@ static FontDef font_small = Font_7x10;
 
 constexpr uint16_t ROW_H = 24; // menu row: font height+margin
 constexpr uint16_t TEXT_X = 8; // left text margin
+
+constexpr size_t SAMPLES_PER_SHADE = GRAPH_SAMPLE_COUNT / palette::GRAPH_SHADES;
+static_assert(GRAPH_SAMPLE_COUNT % palette::GRAPH_SHADES == 0);
 
 /// How long the message about a model reset stays on screen
 constexpr uint32_t RESET_MESSAGE_TIME = 2000; // ms
@@ -55,24 +60,27 @@ constexpr ScrollWindow scroll_window(uint8_t idx, size_t n, size_t item_count) {
 void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     auto& driver = DisplayFrom<display::BPP>(canvas);
 
-    std::array<vec2f, GRAPH_SAMPLE_COUNT> points; //not static because it's small
-    engine->samples().snapshot_locked(points.data(), points.size());
+    // Samples of the previous model are left out
+    const size_t count = std::min<size_t>(engine->trace_length(), GRAPH_SAMPLE_COUNT);
+
+    std::array<vec2f, GRAPH_SAMPLE_COUNT> points; // from the oldest to the newest
+    engine->samples().snapshot_locked(points.data(), count);
 
     // TODO: remap to a small window so that there is space left for the text
     // Samples are already in [-1, 1]: this is only a zoom
     auto scale = display_scale.Get();
     vec2f offset = {};
 
-    auto point1 = map_to_screen(points[0], offset, scale);
+    // The newest part is drawn last, so that it covers the older ones
+    for (size_t i = 0; i + 1 < count; i++) {
+        const auto point1 = map_to_screen(points[i], offset, scale);
+        const auto point2 = map_to_screen(points[i+1], offset, scale);
 
-    for (size_t i = 0; i < points.size() - 1; i++) {
-        auto point2 = map_to_screen(points[i+1], offset, scale);
+        // By age and not by position, so that a new trace starts bright
+        const size_t age = (count - 2 - i) / SAMPLES_PER_SHADE;
+        const ColorIndex color = palette::GRAPH + palette::GRAPH_SHADES - 1 - age;
 
-        driver.DrawLine(point1.x(), point1.y(), point2.x(), point2.y(),
-                        palette::GRAPH);
-
-        // prepare for the next cycle
-        point1 = point2;
+        driver.DrawLine(point1.x(), point1.y(), point2.x(), point2.y(), color);
     }
 
     FixedCapStr<16> text;
