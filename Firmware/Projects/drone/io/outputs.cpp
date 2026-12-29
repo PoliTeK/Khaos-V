@@ -39,6 +39,12 @@ I2CResult OutputHandles::write_digipot_cached(digipot::Wiper wiper, float normal
     return result;
 }
 
+void OutputHandles::select_led(size_t index) {
+    for (size_t i = 0; i < leds.size(); i++) {
+        leds[i].Write(i == index);
+    }
+}
+
 OutputHandles::Result OutputHandles::init_peripherals() {
     // Read by the DMA, so it must be in non-cached memory
     static std::array<std::array<uint16_t, OUTPUT_BUFFER_SIZE>, 2> DMA_BUFFER_MEM_SECTION output_buf;

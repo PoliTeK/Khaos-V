@@ -49,7 +49,8 @@ namespace khaos::pins {
     constexpr Pin DISPLAY_DC = seed::D28; // data/command
     constexpr Pin DISPLAY_RESET = seed::D9;
 
-    /* --- LEDs (x3) --- */
+    /* --- LEDs that show the selected model: A1, A2, D (x3) --- */
+    // Connected between the pin and ground: high = on
 
     constexpr std::array<Pin, 3> LEDS{seed::D4, seed::D5, seed::D6};
 

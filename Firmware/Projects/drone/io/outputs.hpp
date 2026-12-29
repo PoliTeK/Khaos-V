@@ -50,6 +50,9 @@ namespace khaos::io {
         /// - Display + SPI
         Result init_peripherals();
 
+        /// Turns on one LED and turns off the others.
+        void select_led(size_t index);
+
         /**
          *  Writes to a digipot wiper only when the value actually changed,
          *  to avoid hammering the I2C bus at every input tick.

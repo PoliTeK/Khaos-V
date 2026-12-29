@@ -89,12 +89,6 @@ void GraphPage::Draw(const UiCanvasDescriptor &canvas) {
     // useful, for example while turning its knob
     FixedCapStr<16> text;
 
-    constexpr const char *TYPE_NAMES[] = {"A1", "A2", "D"}; // same order as ModelType
-    text.Append("MS: ");
-    text.Append(TYPE_NAMES[static_cast<size_t>(patch->model_type)]);
-    driver.DrawString(TEXT_X, display::HEIGHT - 2*ROW_H, text.Cstr(), font_small, palette::TEXT);
-
-    text.Clear();
     text.Append("DS: ");
     display_scale.AppentToString(text);
     driver.DrawString(TEXT_X, display::HEIGHT - ROW_H, text.Cstr(), font_small, palette::TEXT);

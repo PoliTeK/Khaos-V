@@ -11,6 +11,7 @@
 #include "khaos_defs.hpp"
 
 #include "io/inputs.hpp"
+#include "io/io.hpp"
 #include "io/outputs.hpp"
 
 #include "app/patch.hpp"
@@ -44,6 +45,9 @@ static PatchState patch;
 
 /// Runs the digital models. Shared by the main loop and output_dma_callback
 static Engine engine;
+
+// One LED for each model type, in the same order
+static_assert(pins::LEDS.size() == static_cast<size_t>(ModelType::NUM_MODEL_TYPES));
 
 /* --- Main code ----------------------------------------------------------- */
 
@@ -132,6 +136,7 @@ int main() {
             const CvValues cv = normalize_cvs(input.read_inputs());
 
             engine.publish(patch.make_snapshot(cv));
+            output.select_led(static_cast<size_t>(patch.model_type));
 
             // TODO: re-enable when the digipots are connected
             // write_outputs(output, cv);

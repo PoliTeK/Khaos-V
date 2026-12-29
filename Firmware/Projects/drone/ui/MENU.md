@@ -15,6 +15,8 @@ From now on, these encoders will be referred to as:
 - `A2`: Analog model 2
 - `D`: Digital model
 
+Three LEDs show the current mode, one for each.
+
 These modes decide which model _is currently receiving_ the inputs from
 `P1`, `P2` and the input CVs. In `A1` and `A2` they control the digipots of that analog
 model (not connected yet).
