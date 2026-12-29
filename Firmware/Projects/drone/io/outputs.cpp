@@ -64,22 +64,18 @@ OutputHandles::Result OutputHandles::init_peripherals() {
     GPIO::Config led_config;
     led_config.mode = GPIO::Mode::OUTPUT;
 
-    led_config.pin = seed::D4;
-    leds[0].Init(led_config);
-
-    led_config.pin = seed::D5;
-    leds[1].Init(led_config);
-
-    led_config.pin = seed::D6;
-    leds[2].Init(led_config);
+    for (size_t i = 0; i < leds.size(); i++) {
+        led_config.pin = pins::LEDS[i];
+        leds[i].Init(led_config);
+    }
 
     // --- Digipot configuration ---
     I2CHandle::Config i2c_config;
-    i2c_config.periph = I2C_PERIPHERAL;
+    i2c_config.periph = pins::DIGIPOT_I2C;
     i2c_config.speed = I2CHandle::Config::Speed::I2C_100KHZ;
     i2c_config.mode = I2CHandle::Config::Mode::I2C_MASTER;
-    i2c_config.pin_config.scl = I2C_SCL;
-    i2c_config.pin_config.sda = I2C_SDA;
+    i2c_config.pin_config.scl = pins::DIGIPOT_SCL;
+    i2c_config.pin_config.sda = pins::DIGIPOT_SDA;
     
     if (i2c.Init(i2c_config) != I2CResult::OK) {
         return OutputHandles::Result::ERR_DIGIPOT_I2C;
@@ -87,11 +83,12 @@ OutputHandles::Result OutputHandles::init_peripherals() {
 
     // --- Display configuration ---
     st7789::ExclusiveSpiTransport::Config bus_config {
-        .sclk  = display::SPI_SCLK,
-        .mosi  = display::SPI_MOSI,
-        .cs    = display::SPI_NSS,
-        .dc    = display::DC_PIN,
-        .reset = display::RESET_PIN
+        .periph = pins::DISPLAY_SPI,
+        .sclk   = pins::DISPLAY_SCLK,
+        .mosi   = pins::DISPLAY_MOSI,
+        .cs     = pins::DISPLAY_CS,
+        .dc     = pins::DISPLAY_DC,
+        .reset  = pins::DISPLAY_RESET
     };
 
     using SPIResult = st7789::ExclusiveSpiTransport::Result;

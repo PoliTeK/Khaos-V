@@ -1,5 +1,6 @@
 #include <daisy_seed.h>
 #include "inputs.hpp"
+#include "io.hpp"
 
 using namespace khaos::io;
 using namespace daisy;
@@ -12,16 +13,19 @@ void InputHandles::init_peripherals() {
     std::array<AdcChannelConfig, AdcChannels::ADC_NUM_CHANNELS> adc_config;
 
     // Setup Control Voltages
-    adc_config[AdcChannels::ADC_CV0].InitSingle(seed::A0);
-    adc_config[AdcChannels::ADC_CV1].InitSingle(seed::A1);
+    adc_config[AdcChannels::ADC_CV0].InitSingle(pins::CV1);
+    adc_config[AdcChannels::ADC_CV1].InitSingle(pins::CV2);
     adc.Init(adc_config.data(), adc_config.size());
     adc.Start();
 
     // Encoders
-    encoders[Parameter1].Init(seed::D17, seed::D18, seed::D24);
-    encoders[Parameter2].Init(seed::D19, seed::D20, seed::D25);
-    encoders[ModelSelection].Init(seed::D2, seed::D3, seed::D26);
-    encoders[DigitalScale].Init(seed::D13, seed::D14, seed::D27);
+    const auto init_encoder = [this](InputId id, const pins::EncoderPins &p) {
+        encoders[id].Init(p.a, p.b, p.button);
+    };
+    init_encoder(Parameter1, pins::ENCODER_PARAMETER1);
+    init_encoder(Parameter2, pins::ENCODER_PARAMETER2);
+    init_encoder(ModelSelection, pins::ENCODER_MODEL_SELECTION);
+    init_encoder(DigitalScale, pins::ENCODER_DISPLAY_SCALE);
 }
 
 RawInputData InputHandles::read_inputs() {

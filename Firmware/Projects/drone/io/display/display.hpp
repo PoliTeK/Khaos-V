@@ -13,13 +13,4 @@ namespace khaos::display {
     // Display Dimensions
     constexpr uint16_t WIDTH  = 240;
     constexpr uint16_t HEIGHT = 240;
-
-    // SPI pin configuration
-    constexpr daisy::Pin SPI_SCLK = daisy::seed::D8;
-    constexpr daisy::Pin SPI_MOSI = daisy::seed::D10;
-    constexpr daisy::Pin SPI_NSS  = daisy::seed::D7;
-
-    // Other pins required by the display
-    constexpr daisy::Pin DC_PIN = daisy::seed::D28;
-    constexpr daisy::Pin RESET_PIN = daisy::seed::D4; //TODO: choose the right one
 }

@@ -3,20 +3,13 @@
 #include <daisy_seed.h>
 #include "digipot/digipot.hpp"
 #include "display/display.hpp"
+#include "io.hpp"
 #include "st7789/st7789_transport.h"
 
 #include <array>
 
 namespace khaos::io {
     using I2CResult = daisy::I2CHandle::Result;
-
-    /// @brief Daisy Seed peripheral used to communicate with the digipots.
-    constexpr daisy::I2CHandle::Config::Peripheral I2C_PERIPHERAL
-        = daisy::I2CHandle::Config::Peripheral::I2C_1;
-
-    // IMPORTANT: The SCL and SDA pins must match the peripheral!
-    constexpr daisy::Pin I2C_SCL = daisy::seed::D11;
-    constexpr daisy::Pin I2C_SDA = daisy::seed::D12;
 
     /**
      *  @brief Device address for the I2C protocol.
@@ -36,7 +29,7 @@ namespace khaos::io {
     struct OutputHandles {
         daisy::I2CHandle i2c;
         daisy::DacHandle dac;
-        std::array<daisy::GPIO, 3> leds;
+        std::array<daisy::GPIO, pins::LEDS.size()> leds;
 
         display::DisplayDriver display;
         st7789::ExclusiveSpiTransport display_spi_transport;
