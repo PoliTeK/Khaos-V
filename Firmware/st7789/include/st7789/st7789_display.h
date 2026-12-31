@@ -15,7 +15,8 @@ constexpr int16_t CHUNK_ROWS = 8;
 /** Size of the `frames` array of a display, in bytes: two full canvases. */
 constexpr size_t FrameBufferSize(int bpp, int width, int height)
 {
-    // At 4 bpp, a rotated panel with an odd side needs a different amount.
+    // Below 8 bpp rows are rounded up to whole bytes, so a rotated panel can
+    // need a different amount.
     return 2
            * (CanvasBytes(bpp, width, height) > CanvasBytes(bpp, height, width)
                   ? CanvasBytes(bpp, width, height)
@@ -43,8 +44,8 @@ constexpr size_t ChunkBufferSize(int width, int height)
  *      cfg.chunks = chunks;
  *      display.Init(transport, cfg); // after transport.Init()
  *
- *      display.Fill(pal::BLACK);
- *      display.DrawString(4, 4, "LORENZ", Font_7x10, pal::WHITE);
+ *      display.Fill(pal8::BLACK);
+ *      display.DrawString(4, 4, "LORENZ", Font_7x10, pal8::WHITE);
  *      display.Flush();
  *
  *  There are two frame buffers. You draw into one while the other is being
@@ -55,8 +56,8 @@ constexpr size_t ChunkBufferSize(int width, int height)
  *  Call all functions from the main loop, not from interrupts or the audio
  *  callback.
  *
- *  @tparam Bpp Bits per pixel: 8 (256 colours) or 4 (16 colours, half the
- *              frame memory). */
+ *  @tparam Bpp Bits per pixel: 8 (256 colours), 4 (16), 2 (4) or 1 (2).
+ *              Fewer bits take less frame memory; the speed is the same. */
 template <int Bpp>
 class ST7789Display : public IndexedCanvas<Bpp>
 {
@@ -160,5 +161,7 @@ class ST7789Display : public IndexedCanvas<Bpp>
 // Compiled once, in st7789_display.cpp.
 extern template class ST7789Display<8>;
 extern template class ST7789Display<4>;
+extern template class ST7789Display<2>;
+extern template class ST7789Display<1>;
 
 } // namespace st7789

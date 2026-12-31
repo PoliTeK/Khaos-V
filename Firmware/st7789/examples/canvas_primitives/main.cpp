@@ -1,12 +1,14 @@
 // Milestone 2: palette and canvas primitives on the Daisy Seed.
 //
-// Shows five screens at 8 bpp, then the same five at 4 bpp, 3 s each:
+// Shows five screens at 8 bpp, then the same five at 4, 2 and 1 bpp, 3 s each:
 // lines, clipping, palette, waveform, bitmaps. screens.h says what to expect.
-// All but the palette screen must look identical at both depths.
+// All but the palette screen must look identical at 8 and 4 bpp. At 2 and 1 bpp
+// the shapes are the same, but there are only 4 and 2 colours.
 //
 // Between rounds a stress test draws thousands of random, partly off-screen
-// shapes and checks that no byte outside the buffer was changed. The result
-// and all timings are printed over USB serial.
+// shapes. It checks that no byte outside the buffer was changed, and that the
+// pixels are the same as on an 8 bpp canvas. The result and all timings are
+// printed over USB serial.
 #include "daisy_seed.h"
 #include "screens.h"
 #include "st7789/indexed_canvas.h"
@@ -14,6 +16,7 @@
 #include "st7789/palette_expander.h"
 #include "st7789/st7789_panel.h"
 #include "st7789/st7789_transport.h"
+#include "util/oled_fonts.h"
 
 using namespace daisy;
 using namespace st7789;
@@ -30,11 +33,20 @@ ST7789Panel           panel;
 
 IndexedCanvas<8> canvas8;
 IndexedCanvas<4> canvas4;
+IndexedCanvas<2> canvas2;
+IndexedCanvas<1> canvas1;
 Palette<8>       palette8;
 Palette<4>       palette4;
+Palette<2>       palette2;
+Palette<1>       palette1;
 
-// Sized for 8 bpp; the 4 bpp canvas uses the first half of the same memory.
+// Sized for 8 bpp; the other canvases use the first part of the same memory.
 static uint8_t  buffer[GUARD + CanvasBytes(8, WIDTH, HEIGHT) + GUARD];
+
+// What the stress test compares the pixels with.
+static uint8_t   reference_buffer[CanvasBytes(8, WIDTH, HEIGHT)];
+IndexedCanvas<8> reference;
+
 static Color565 chunk[CHUNK_ROWS * WIDTH];
 
 /** Sends a canvas to the panel and waits until it is done. Applications use
@@ -87,7 +99,32 @@ static int16_t Rand(int32_t lo, int32_t hi)
     return int16_t(lo + int32_t((rng_state >> 8) % uint32_t(hi - lo + 1)));
 }
 
-/** Returns true if the bytes around the canvas are untouched. */
+struct RandomShape
+{
+    int16_t kind, x, y, a, b, color;
+};
+
+template <int Bpp>
+static void DrawShape(IndexedCanvas<Bpp>& canvas, const RandomShape& s)
+{
+    const int16_t         x = s.x, y = s.y, a = s.a, b = s.b;
+    const ColorIndex<Bpp> c(s.color), d(s.color / 16);
+    switch(s.kind)
+    {
+        case 0: canvas.DrawPixel(x, y, c); break;
+        case 1: canvas.DrawLine(x, y, a, b, c); break;
+        case 2: canvas.DrawRect(x, y, a, b, c); break;
+        case 3: canvas.FillRect(x, y, a / 8, b / 8, c); break;
+        case 4: canvas.DrawHLine(x, y, a, c); break;
+        case 5: canvas.DrawVLine(x, y, b, c); break;
+        case 6: canvas.DrawBitmap(x, y, BUTTERFLY_1BPP, c); break;
+        case 7: canvas.DrawBitmap(x, y, BUTTERFLY_2BPP, {c, d, c + 1, d + 1}); break;
+        case 8: canvas.DrawString(x, y, "Lorenz", Font_7x10, c, d); break;
+    }
+}
+
+/** Returns true if the bytes around the canvas are untouched and all pixels
+ *  are the same as at 8 bpp, apart from the bits that don't fit. */
 template <int Bpp>
 static bool StressTest(IndexedCanvas<Bpp>& canvas)
 {
@@ -95,27 +132,29 @@ static bool StressTest(IndexedCanvas<Bpp>& canvas)
     for(size_t i = 0; i < GUARD; i++)
         buffer[i] = buffer[end + i] = GUARD_VALUE;
 
-    canvas.Fill(pal::BLACK);
+    reference.Attach(reference_buffer, WIDTH, HEIGHT);
+    reference.Fill(ColorIndex<8>(0));
+    canvas.Fill(ColorIndex<Bpp>(0));
     for(int i = 0; i < 5000; i++)
     {
-        const int16_t    x = Rand(-300, 540), y = Rand(-300, 540);
-        const int16_t    a = Rand(-300, 540), b = Rand(-300, 540);
-        const ColorIndex c = ColorIndex(Rand(1, 15));
-        switch(i % 7)
-        {
-            case 0: canvas.DrawPixel(x, y, c); break;
-            case 1: canvas.DrawLine(x, y, a, b, c); break;
-            case 2: canvas.DrawRect(x, y, a, b, c); break;
-            case 3: canvas.FillRect(x, y, a / 8, b / 8, c); break;
-            case 4: canvas.DrawHLine(x, y, a, c); break;
-            case 5: canvas.DrawVLine(x, y, b, c); break;
-            case 6: canvas.DrawBitmap(x, y, BUTTERFLY_1BPP, c); break;
-        }
+        RandomShape s;
+        s.kind  = i % 9;
+        s.x     = Rand(-300, 540);
+        s.y     = Rand(-300, 540);
+        s.a     = Rand(-300, 540);
+        s.b     = Rand(-300, 540);
+        s.color = Rand(0, 255);
+        DrawShape(canvas, s);
+        DrawShape(reference, s);
     }
 
     for(size_t i = 0; i < GUARD; i++)
         if(buffer[i] != GUARD_VALUE || buffer[end + i] != GUARD_VALUE)
             return false;
+    for(int16_t y = 0; y < HEIGHT; y++)
+        for(int16_t x = 0; x < WIDTH; x++)
+            if(canvas.GetPixel(x, y) != ColorIndex<Bpp>(reference.GetPixel(x, y).Value()))
+                return false;
     return true;
 }
 
@@ -125,7 +164,7 @@ static void RunAll(IndexedCanvas<Bpp>& canvas, const Palette<Bpp>& palette)
     canvas.Attach(buffer + GUARD, WIDTH, HEIGHT);
 
     const uint32_t t0 = System::GetUs();
-    canvas.Fill(pal::BLACK);
+    canvas.Fill(ColorIndex<Bpp>(0));
     const uint32_t dt = System::GetUs() - t0;
     hw.PrintLine("%d bpp full-screen fill: %lu us", Bpp, (unsigned long)dt);
 
@@ -163,14 +202,16 @@ int main(void)
     panel.Init(transport, ST7789Panel::Config::Square240());
 
     // Use the 240 free entries of the 8 bpp palette for three gradients.
-    palette8.SetGradient(16, 95, 0, 0, 0, 0, 255, 120);
-    palette8.SetGradient(96, 175, 0, 0, 60, 255, 80, 0);
-    palette8.SetGradient(176, 255, 0, 0, 0, 255, 255, 255);
+    palette8.SetGradient(ColorIndex<8>(16), ColorIndex<8>(95), 0, 0, 0, 0, 255, 120);
+    palette8.SetGradient(ColorIndex<8>(96), ColorIndex<8>(175), 0, 0, 60, 255, 80, 0);
+    palette8.SetGradient(ColorIndex<8>(176), ColorIndex<8>(255), 0, 0, 0, 255, 255, 255);
 
     while(1)
     {
         RunAll(canvas8, palette8);
         RunAll(canvas4, palette4);
+        RunAll(canvas2, palette2);
+        RunAll(canvas1, palette1);
         hw.PrintLine("spi errors: %lu", (unsigned long)transport.ErrorCount());
     }
 }

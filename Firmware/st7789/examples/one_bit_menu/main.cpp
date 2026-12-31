@@ -38,7 +38,7 @@ constexpr uint16_t STEPS_PER_REV = 24;
 DaisySeed             hw;
 ExclusiveSpiTransport transport;
 ST7789Display<8>      display;
-OneBitAdapter<8>      one_bit(display, pal::ORANGE, pal::BLACK);
+OneBitAdapter<8>      one_bit(display, pal8::ORANGE, pal8::BLACK);
 Backlight             backlight;
 
 static uint8_t frames[FrameBufferSize(8, WIDTH, HEIGHT)];
@@ -67,9 +67,9 @@ class ColorPage : public UiPage
     void Draw(const UiCanvasDescriptor& canvas) override
     {
         auto& tft = DisplayFrom<8>(canvas);
-        tft.DrawString(20, 60, "KHAOS-V", Font_16x26, invert ? pal::BLACK : pal::CYAN);
+        tft.DrawString(20, 60, "KHAOS-V", Font_16x26, invert ? pal8::BLACK : pal8::CYAN);
         for(int16_t i = 0; i < 8; i++)
-            tft.FillRect(i * 30, 160, 30, 40, ColorIndex(pal::RED + i));
+            tft.FillRect(i * 30, 160, 30, 40, pal8::RED + i);
     }
 
   private:
@@ -227,8 +227,8 @@ int main(void)
 
         backlight.Set(brightness.Get() / 100.0f);
         if(invert)
-            one_bit.SetColors(pal::BLACK, pal::ORANGE);
+            one_bit.SetColors(pal8::BLACK, pal8::ORANGE);
         else
-            one_bit.SetColors(pal::ORANGE, pal::BLACK);
+            one_bit.SetColors(pal8::ORANGE, pal8::BLACK);
     }
 }

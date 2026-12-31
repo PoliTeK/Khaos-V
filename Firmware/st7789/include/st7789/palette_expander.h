@@ -24,5 +24,9 @@ extern template void ExpandRows<8>(
     const IndexedCanvas<8>&, const Palette<8>&, int16_t, int16_t, Color565*);
 extern template void ExpandRows<4>(
     const IndexedCanvas<4>&, const Palette<4>&, int16_t, int16_t, Color565*);
+extern template void ExpandRows<2>(
+    const IndexedCanvas<2>&, const Palette<2>&, int16_t, int16_t, Color565*);
+extern template void ExpandRows<1>(
+    const IndexedCanvas<1>&, const Palette<1>&, int16_t, int16_t, Color565*);
 
 } // namespace st7789

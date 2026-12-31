@@ -40,8 +40,8 @@ struct Settings
     bool                  grid;
 };
 
-static const char*      color_names[]  = {"GREEN", "CYAN", "ORANGE"};
-static const ColorIndex color_values[] = {pal::GREEN, pal::CYAN, pal::ORANGE};
+static const char*         color_names[]  = {"GREEN", "CYAN", "ORANGE"};
+static const ColorIndex<8> color_values[] = {pal8::GREEN, pal8::CYAN, pal8::ORANGE};
 
 static Settings settings = {
     MappedFloatValue(0.0f, 20.0f, 4.0f, MappedFloatValue::Mapping::lin, "", 0),
@@ -82,16 +82,16 @@ class SettingsMenu : public AbstractMenu
         constexpr int16_t LEFT = 30, TOP = 60, BOX_W = 180, ROW_H = 28;
         auto&             display = DisplayFrom<8>(canvas);
 
-        display.FillRect(LEFT, TOP, BOX_W, NUM_ITEMS * ROW_H + 8, pal::DARK_BLUE);
-        display.DrawRect(LEFT, TOP, BOX_W, NUM_ITEMS * ROW_H + 8, pal::WHITE);
+        display.FillRect(LEFT, TOP, BOX_W, NUM_ITEMS * ROW_H + 8, pal8::DARK_BLUE);
+        display.DrawRect(LEFT, TOP, BOX_W, NUM_ITEMS * ROW_H + 8, pal8::WHITE);
 
         for(int i = 0; i < NUM_ITEMS; i++)
         {
-            const int16_t    y        = TOP + 4 + i * ROW_H;
-            const bool       selected = i == GetSelectedItemIdx();
-            const ColorIndex text     = selected ? pal::BLACK : pal::WHITE;
+            const int16_t       y        = TOP + 4 + i * ROW_H;
+            const bool          selected = i == GetSelectedItemIdx();
+            const ColorIndex<8> text     = selected ? pal8::BLACK : pal8::WHITE;
             if(selected)
-                display.FillRect(LEFT + 4, y, BOX_W - 8, ROW_H, pal::YELLOW);
+                display.FillRect(LEFT + 4, y, BOX_W - 8, ROW_H, pal8::YELLOW);
 
             const Rectangle row(LEFT + 10, y, BOX_W - 20, ROW_H);
             display.DrawStringAligned(
@@ -131,15 +131,15 @@ class GraphPage : public UiPage
         if(settings.grid)
             for(int16_t i = 1; i < 8; i++)
             {
-                display.DrawVLine(i * WIDTH / 8, 0, HEIGHT, pal::DARK_GREY);
-                display.DrawHLine(0, i * HEIGHT / 8, WIDTH, pal::DARK_GREY);
+                display.DrawVLine(i * WIDTH / 8, 0, HEIGHT, pal8::DARK_GREY);
+                display.DrawHLine(0, i * HEIGHT / 8, WIDTH, pal8::DARK_GREY);
             }
 
         for(int i = 0; i < int(settings.speed.Get()); i++)
             AddPoint();
         display.DrawPolyline(points_, num_points_, color_values[settings.color.GetIndex()]);
 
-        display.DrawString(6, 6, "LORENZ", Font_11x18, pal::WHITE);
+        display.DrawString(6, 6, "LORENZ", Font_11x18, pal8::WHITE);
     }
 
   private:

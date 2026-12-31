@@ -12,7 +12,7 @@
 //     void Draw(const daisy::UiCanvasDescriptor& canvas) override
 //     {
 //         auto& display = DisplayFrom<8>(canvas);
-//         display.DrawString(4, 4, "LORENZ", Font_7x10, pal::WHITE);
+//         display.DrawString(4, 4, "LORENZ", Font_7x10, pal8::WHITE);
 //     }
 //
 // UI clears the canvas before the pages draw and flushes it afterwards, so
@@ -34,7 +34,7 @@ namespace st7789
 template <int Bpp>
 void UiClear(const daisy::UiCanvasDescriptor& canvas)
 {
-    static_cast<ST7789Display<Bpp>*>(canvas.handle_)->Fill(0);
+    static_cast<ST7789Display<Bpp>*>(canvas.handle_)->Fill(ColorIndex<Bpp>(0));
 }
 
 /** Flush function for UiCanvasDescriptor: sends the canvas in the background. */

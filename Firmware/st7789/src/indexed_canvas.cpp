@@ -14,45 +14,59 @@ void IndexedCanvas<Bpp>::Attach(uint8_t* buffer, int16_t width, int16_t height)
 }
 
 template <int Bpp>
-inline void IndexedCanvas<Bpp>::PutPixel(int32_t x, int32_t y, ColorIndex c)
+inline void IndexedCanvas<Bpp>::PutPixel(int32_t x, int32_t y, ColorIndex<Bpp> c)
 {
     uint8_t* row = buffer_ + size_t(y) * stride_;
     if(Bpp == 8)
     {
-        row[x] = c;
+        row[x] = c.Value();
     }
     else
     {
-        // The left pixel of each pair is in the high nibble.
-        uint8_t& b = row[x >> 1];
-        b = (x & 1) ? uint8_t((b & 0xF0) | (c & 0x0F))
-                    : uint8_t((b & 0x0F) | (c << 4));
+        const uint32_t bit   = uint32_t(x) * Bpp; // from the left end of the row
+        const uint32_t shift = 8 - Bpp - (bit & 7);
+        const uint32_t mask  = ((1u << Bpp) - 1) << shift;
+        uint8_t&       b     = row[bit >> 3];
+        b = uint8_t((b & ~mask) | (uint32_t(c.Value()) << shift));
     }
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::FillSpan(int32_t x0, int32_t x1, int32_t y, ColorIndex c)
+void IndexedCanvas<Bpp>::FillSpan(int32_t x0, int32_t x1, int32_t y, ColorIndex<Bpp> c)
 {
     uint8_t* row = buffer_ + size_t(y) * stride_;
     if(Bpp == 8)
     {
-        std::memset(row + x0, c, size_t(x1 - x0));
+        std::memset(row + x0, c.Value(), size_t(x1 - x0));
     }
     else
     {
-        // Odd pixels at either end, whole bytes in between.
-        if(x0 & 1)
-            PutPixel(x0++, y, c);
-        if(x0 < x1 && (x1 & 1))
-            PutPixel(--x1, y, c);
-        if(x0 < x1)
-            std::memset(row + (x0 >> 1), (c & 0x0F) * 0x11, size_t(x1 - x0) >> 1);
+        // The first and the last byte may also hold pixels outside the span.
+        const uint32_t first_bit  = uint32_t(x0) * Bpp;
+        const uint32_t last_bit   = uint32_t(x1) * Bpp - 1;
+        uint8_t*       first      = row + (first_bit >> 3);
+        uint8_t*       last       = row + (last_bit >> 3);
+        const uint32_t first_mask = 0xFFu >> (first_bit & 7);
+        const uint32_t last_mask  = 0xFFu << (7 - (last_bit & 7));
+
+        // A byte with all its pixels set to c.
+        const uint32_t full = c.Value() * (0xFFu / ((1u << Bpp) - 1));
+
+        if(first == last)
+        {
+            const uint32_t mask = first_mask & last_mask;
+            *first = uint8_t((*first & ~mask) | (full & mask));
+            return;
+        }
+        *first = uint8_t((*first & ~first_mask) | (full & first_mask));
+        std::memset(first + 1, int(full), size_t(last - first - 1));
+        *last = uint8_t((*last & ~last_mask) | (full & last_mask));
     }
 }
 
 template <int Bpp>
 void IndexedCanvas<Bpp>::FillArea(
-    int32_t x0, int32_t y0, int32_t x1, int32_t y1, ColorIndex c)
+    int32_t x0, int32_t y0, int32_t x1, int32_t y1, ColorIndex<Bpp> c)
 {
     if(x0 < 0)
         x0 = 0;
@@ -69,51 +83,49 @@ void IndexedCanvas<Bpp>::FillArea(
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::Fill(ColorIndex c)
+void IndexedCanvas<Bpp>::Fill(ColorIndex<Bpp> c)
 {
     FillArea(0, 0, width_, height_, c);
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::DrawPixel(int16_t x, int16_t y, ColorIndex c)
+void IndexedCanvas<Bpp>::DrawPixel(int16_t x, int16_t y, ColorIndex<Bpp> c)
 {
     if(x >= 0 && y >= 0 && x < width_ && y < height_)
         PutPixel(x, y, c);
 }
 
 template <int Bpp>
-ColorIndex IndexedCanvas<Bpp>::GetPixel(int16_t x, int16_t y) const
+ColorIndex<Bpp> IndexedCanvas<Bpp>::GetPixel(int16_t x, int16_t y) const
 {
     if(x < 0 || y < 0 || x >= width_ || y >= height_)
-        return 0;
-    if(Bpp == 8)
-        return Row(y)[x];
-    else
-        return (x & 1) ? Row(y)[x >> 1] & 0x0F : Row(y)[x >> 1] >> 4;
+        return ColorIndex<Bpp>(0);
+    const uint32_t bit = uint32_t(x) * Bpp; // from the left end of the row
+    return ColorIndex<Bpp>(Row(y)[bit >> 3] >> (8 - Bpp - (bit & 7)));
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::DrawHLine(int16_t x, int16_t y, int16_t w, ColorIndex c)
+void IndexedCanvas<Bpp>::DrawHLine(int16_t x, int16_t y, int16_t w, ColorIndex<Bpp> c)
 {
     FillArea(x, y, int32_t(x) + w, int32_t(y) + 1, c);
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::DrawVLine(int16_t x, int16_t y, int16_t h, ColorIndex c)
+void IndexedCanvas<Bpp>::DrawVLine(int16_t x, int16_t y, int16_t h, ColorIndex<Bpp> c)
 {
     FillArea(x, y, int32_t(x) + 1, int32_t(y) + h, c);
 }
 
 template <int Bpp>
 void IndexedCanvas<Bpp>::FillRect(
-    int16_t x, int16_t y, int16_t w, int16_t h, ColorIndex c)
+    int16_t x, int16_t y, int16_t w, int16_t h, ColorIndex<Bpp> c)
 {
     FillArea(x, y, int32_t(x) + w, int32_t(y) + h, c);
 }
 
 template <int Bpp>
 void IndexedCanvas<Bpp>::DrawRect(
-    int16_t x, int16_t y, int16_t w, int16_t h, ColorIndex c)
+    int16_t x, int16_t y, int16_t w, int16_t h, ColorIndex<Bpp> c)
 {
     if(w <= 0 || h <= 0)
         return;
@@ -127,7 +139,7 @@ void IndexedCanvas<Bpp>::DrawRect(
 
 template <int Bpp>
 void IndexedCanvas<Bpp>::DrawLine(
-    int16_t x0, int16_t y0, int16_t x1, int16_t y1, ColorIndex c)
+    int16_t x0, int16_t y0, int16_t x1, int16_t y1, ColorIndex<Bpp> c)
 {
     int32_t       x = x0, y = y0;
     const int32_t dx = x1 > x0 ? int32_t(x1) - x0 : int32_t(x0) - x1;
@@ -176,7 +188,7 @@ void IndexedCanvas<Bpp>::DrawLine(
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::DrawPolyline(const Point* points, size_t n, ColorIndex c)
+void IndexedCanvas<Bpp>::DrawPolyline(const Point* points, size_t n, ColorIndex<Bpp> c)
 {
     if(points == nullptr || n == 0)
         return;
@@ -187,14 +199,14 @@ void IndexedCanvas<Bpp>::DrawPolyline(const Point* points, size_t n, ColorIndex 
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::DrawBitmapData(int32_t           x,
-                                        int32_t           y,
-                                        const uint8_t*    data,
-                                        int32_t           w,
-                                        int32_t           h,
-                                        int               bpp,
-                                        const ColorIndex* indices,
-                                        int               transparent)
+void IndexedCanvas<Bpp>::DrawBitmapData(int32_t                x,
+                                        int32_t                y,
+                                        const uint8_t*         data,
+                                        int32_t                w,
+                                        int32_t                h,
+                                        int                    bpp,
+                                        const ColorIndex<Bpp>* indices,
+                                        int                    transparent)
 {
     if(data == nullptr || w <= 0 || h <= 0)
         return;
@@ -221,12 +233,12 @@ void IndexedCanvas<Bpp>::DrawBitmapData(int32_t           x,
 }
 
 template <int Bpp>
-void IndexedCanvas<Bpp>::DrawGlyph(int32_t      x,
-                                   int32_t      y,
-                                   const Glyph& glyph,
-                                   ColorIndex   fg,
-                                   ColorIndex   bg,
-                                   bool         opaque)
+void IndexedCanvas<Bpp>::DrawGlyph(int32_t         x,
+                                   int32_t         y,
+                                   const Glyph&    glyph,
+                                   ColorIndex<Bpp> fg,
+                                   ColorIndex<Bpp> bg,
+                                   bool            opaque)
 {
     // The part of the glyph that is on the canvas; empty if it is outside.
     const int32_t col0 = x < 0 ? -x : 0;
@@ -248,13 +260,13 @@ void IndexedCanvas<Bpp>::DrawGlyph(int32_t      x,
 }
 
 template <int Bpp>
-int16_t IndexedCanvas<Bpp>::DrawText(int16_t     x,
-                                     int16_t     y,
-                                     const char* str,
-                                     const Font& font,
-                                     ColorIndex  fg,
-                                     ColorIndex  bg,
-                                     bool        opaque)
+int16_t IndexedCanvas<Bpp>::DrawText(int16_t         x,
+                                     int16_t         y,
+                                     const char*     str,
+                                     const Font&     font,
+                                     ColorIndex<Bpp> fg,
+                                     ColorIndex<Bpp> bg,
+                                     bool            opaque)
 {
     if(str == nullptr)
         return 0;
@@ -280,16 +292,16 @@ int16_t IndexedCanvas<Bpp>::StringWidth(const char* str, const Font& font)
 
 template <int Bpp>
 int16_t IndexedCanvas<Bpp>::DrawChar(
-    int16_t x, int16_t y, char ch, const Font& font, ColorIndex fg)
+    int16_t x, int16_t y, char ch, const Font& font, ColorIndex<Bpp> fg)
 {
     const Glyph glyph = font.GetGlyph(ch);
-    DrawGlyph(x, y, glyph, fg, 0, false);
+    DrawGlyph(x, y, glyph, fg, ColorIndex<Bpp>(0), false);
     return glyph.advance;
 }
 
 template <int Bpp>
 int16_t IndexedCanvas<Bpp>::DrawChar(
-    int16_t x, int16_t y, char ch, const Font& font, ColorIndex fg, ColorIndex bg)
+    int16_t x, int16_t y, char ch, const Font& font, ColorIndex<Bpp> fg, ColorIndex<Bpp> bg)
 {
     const Glyph glyph = font.GetGlyph(ch);
     DrawGlyph(x, y, glyph, fg, bg, true);
@@ -298,18 +310,18 @@ int16_t IndexedCanvas<Bpp>::DrawChar(
 
 template <int Bpp>
 int16_t IndexedCanvas<Bpp>::DrawString(
-    int16_t x, int16_t y, const char* str, const Font& font, ColorIndex fg)
+    int16_t x, int16_t y, const char* str, const Font& font, ColorIndex<Bpp> fg)
 {
-    return DrawText(x, y, str, font, fg, 0, false);
+    return DrawText(x, y, str, font, fg, ColorIndex<Bpp>(0), false);
 }
 
 template <int Bpp>
-int16_t IndexedCanvas<Bpp>::DrawString(int16_t     x,
-                                       int16_t     y,
-                                       const char* str,
-                                       const Font& font,
-                                       ColorIndex  fg,
-                                       ColorIndex  bg)
+int16_t IndexedCanvas<Bpp>::DrawString(int16_t         x,
+                                       int16_t         y,
+                                       const char*     str,
+                                       const Font&     font,
+                                       ColorIndex<Bpp> fg,
+                                       ColorIndex<Bpp> bg)
 {
     return DrawText(x, y, str, font, fg, bg, true);
 }
@@ -320,12 +332,13 @@ IndexedCanvas<Bpp>::DrawStringAligned(const char*             str,
                                       const Font&             font,
                                       const daisy::Rectangle& rect,
                                       daisy::Alignment        alignment,
-                                      ColorIndex              fg)
+                                      ColorIndex<Bpp>         fg)
 {
     const daisy::Rectangle area
         = daisy::Rectangle(StringWidth(str, font), font.Height())
               .AlignedWithin(rect, alignment);
-    DrawText(area.GetX(), area.GetY(), str, font, fg, 0, false);
+    DrawText(
+        area.GetX(), area.GetY(), str, font, fg, ColorIndex<Bpp>(0), false);
     return area;
 }
 
@@ -335,8 +348,8 @@ IndexedCanvas<Bpp>::DrawStringAligned(const char*             str,
                                       const Font&             font,
                                       const daisy::Rectangle& rect,
                                       daisy::Alignment        alignment,
-                                      ColorIndex              fg,
-                                      ColorIndex              bg)
+                                      ColorIndex<Bpp>         fg,
+                                      ColorIndex<Bpp>         bg)
 {
     const daisy::Rectangle area
         = daisy::Rectangle(StringWidth(str, font), font.Height())
@@ -347,5 +360,7 @@ IndexedCanvas<Bpp>::DrawStringAligned(const char*             str,
 
 template class IndexedCanvas<8>;
 template class IndexedCanvas<4>;
+template class IndexedCanvas<2>;
+template class IndexedCanvas<1>;
 
 } // namespace st7789

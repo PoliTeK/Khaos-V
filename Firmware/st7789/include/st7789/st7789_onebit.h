@@ -8,7 +8,7 @@ namespace st7789
  *  displays (daisy::OneBitGraphicsDisplay), such as FullScreenItemMenu.
  *
  *      OneBitAdapter<8> one_bit(display);             // white on black
- *      one_bit.SetColors(pal::ORANGE, pal::BLACK);    // or your own colours
+ *      one_bit.SetColors(pal8::ORANGE, pal8::BLACK);  // or your own colours
  *
  *      one_bit.Fill(false);
  *      one_bit.SetCursor(4, 4);
@@ -28,8 +28,8 @@ class OneBitAdapter : public daisy::OneBitGraphicsDisplayImpl<OneBitAdapter<Bpp>
   public:
     /** @param display Must outlive the adapter. It may be initialised later. */
     explicit OneBitAdapter(ST7789Display<Bpp>& display,
-                           ColorIndex          on  = pal::WHITE,
-                           ColorIndex          off = pal::BLACK)
+                           ColorIndex<Bpp>     on  = ColorIndex<Bpp>(pal1::WHITE.Value()),
+                           ColorIndex<Bpp>     off = ColorIndex<Bpp>(pal1::BLACK.Value()))
     : display_(display), on_(on), off_(off)
     {
         this->currentX_ = 0;
@@ -37,7 +37,7 @@ class OneBitAdapter : public daisy::OneBitGraphicsDisplayImpl<OneBitAdapter<Bpp>
     }
 
     /** Colours for what is drawn from now on. */
-    void SetColors(ColorIndex on, ColorIndex off)
+    void SetColors(ColorIndex<Bpp> on, ColorIndex<Bpp> off)
     {
         on_  = on;
         off_ = off;
@@ -70,8 +70,8 @@ class OneBitAdapter : public daisy::OneBitGraphicsDisplayImpl<OneBitAdapter<Bpp>
 
   private:
     ST7789Display<Bpp>& display_;
-    ColorIndex          on_;
-    ColorIndex          off_;
+    ColorIndex<Bpp>     on_;
+    ColorIndex<Bpp>     off_;
 };
 
 } // namespace st7789

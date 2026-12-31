@@ -18,7 +18,7 @@ struct Glyph
  *  You rarely need to name this type. libDaisy's fonts convert to it, so
  *  they can be passed directly:
  *
- *      canvas.DrawString(4, 4, "LORENZ", Font_7x10, pal::WHITE);
+ *      canvas.DrawString(4, 4, "LORENZ", Font_7x10, pal8::WHITE);
  *
  *  libDaisy provides Font_6x8, Font_7x10, Font_11x18 and Font_16x26 (width x
  *  height in pixels). Newer versions add Font_4x6, Font_4x8, Font_5x8 and

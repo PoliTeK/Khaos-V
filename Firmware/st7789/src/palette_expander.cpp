@@ -28,15 +28,29 @@ void ExpandRows(const IndexedCanvas<Bpp>& canvas,
     {
         const uint8_t* src = canvas.Row(int16_t(y + r));
         int32_t        x   = 0;
-        for(; x + 1 < width; x += 2, out += 2)
+        if(Bpp == 8)
         {
-            if(Bpp == 8)
+            for(; x + 1 < width; x += 2, out += 2)
                 WritePair(out, lut[src[x]], lut[src[x + 1]]);
-            else
-                WritePair(out, lut[src[x / 2] >> 4], lut[src[x / 2] & 0x0F]);
+            if(x < width) // odd width
+                *out++ = lut[src[x]];
         }
-        if(x < width) // odd width
-            *out++ = Bpp == 8 ? lut[src[x]] : lut[src[x / 2] >> 4];
+        else
+        {
+            constexpr int PER_BYTE = 8 / Bpp;
+            constexpr int MASK     = (1 << Bpp) - 1;
+            for(; x + PER_BYTE <= width; x += PER_BYTE)
+            {
+                const int byte = *src++;
+                for(int bit = 0; bit < 8; bit += 2 * Bpp, out += 2)
+                    WritePair(out,
+                              lut[((byte << bit) >> (8 - Bpp)) & MASK],
+                              lut[((byte << (bit + Bpp)) >> (8 - Bpp)) & MASK]);
+            }
+            // The last byte, if only part of it is used.
+            for(int bit = 0; x < width; x++, bit += Bpp)
+                *out++ = lut[((*src << bit) >> (8 - Bpp)) & MASK];
+        }
     }
 }
 
@@ -44,5 +58,9 @@ template void ExpandRows<8>(
     const IndexedCanvas<8>&, const Palette<8>&, int16_t, int16_t, Color565*);
 template void ExpandRows<4>(
     const IndexedCanvas<4>&, const Palette<4>&, int16_t, int16_t, Color565*);
+template void ExpandRows<2>(
+    const IndexedCanvas<2>&, const Palette<2>&, int16_t, int16_t, Color565*);
+template void ExpandRows<1>(
+    const IndexedCanvas<1>&, const Palette<1>&, int16_t, int16_t, Color565*);
 
 } // namespace st7789

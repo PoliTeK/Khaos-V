@@ -86,7 +86,7 @@ static void ScrollPalette(uint32_t frame)
         const int pos  = (i + frame) % STRIP_ENTRIES;
         const int up   = pos * 2 < STRIP_ENTRIES ? pos * 2 : (STRIP_ENTRIES - pos) * 2;
         const int glow = up * 255 / STRIP_ENTRIES;
-        display.GetPalette().SetEntry(STRIP_FIRST + i,
+        display.GetPalette().SetEntry(ColorIndex<8>(STRIP_FIRST + i),
                                       Color565::FromRgb(glow, glow / 3, 255 - glow));
     }
 }
@@ -96,7 +96,7 @@ static void DrawFrame(const char* test, const char* info, uint32_t frame)
     constexpr size_t POINTS = 61;
     static Point     trace[POINTS];
 
-    display.Fill(pal::BLACK);
+    display.Fill(pal8::BLACK);
 
     for(size_t i = 0; i < POINTS; i++)
     {
@@ -104,19 +104,19 @@ static void DrawFrame(const char* test, const char* info, uint32_t frame)
         p -= float(int(p));
         trace[i] = {int16_t(i * 4), int16_t(120.0f + 50.0f * Sine(p))};
     }
-    display.DrawPolyline(trace, POINTS, pal::GREEN);
+    display.DrawPolyline(trace, POINTS, pal8::GREEN);
 
-    display.FillRect(int16_t(frame * 4 % (WIDTH + 12)) - 12, 50, 12, 160, pal::WHITE);
+    display.FillRect(int16_t(frame * 4 % (WIDTH + 12)) - 12, 50, 12, 160, pal8::WHITE);
 
     for(int i = 0; i < STRIP_ENTRIES; i++)
         display.FillRect(i * WIDTH / STRIP_ENTRIES,
                          210,
                          WIDTH / STRIP_ENTRIES,
                          30,
-                         ColorIndex(STRIP_FIRST + i));
+                         ColorIndex<8>(STRIP_FIRST + i));
 
-    display.DrawString(6, 6, test, Font_11x18, pal::YELLOW, pal::BLACK);
-    display.DrawString(6, 28, info, Font_11x18, pal::CYAN, pal::BLACK);
+    display.DrawString(6, 6, test, Font_11x18, pal8::YELLOW, pal8::BLACK);
+    display.DrawString(6, 28, info, Font_11x18, pal8::CYAN, pal8::BLACK);
 }
 
 /** @param period_ms Time between Flush() calls; 0 for as fast as possible. */

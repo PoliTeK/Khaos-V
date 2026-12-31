@@ -38,8 +38,8 @@ int main(void)
     {
         if(display.IsBusy())
             continue; // the last frame is still being sent
-        display.Fill(pal::BLACK);
-        display.DrawString(4, 4, "LORENZ", Font_16x26, pal::WHITE);
+        display.Fill(pal8::BLACK);
+        display.DrawString(4, 4, "LORENZ", Font_16x26, pal8::WHITE);
         display.Flush();
     }
 }
@@ -47,10 +47,11 @@ int main(void)
 
 Both `Init` calls return a result you can check. Memory at 240x240:
 
-| | 8 bpp | 4 bpp |
-| --- | --- | --- |
-| `frames` (any RAM, SDRAM included) | 115,200 bytes | 57,600 bytes |
-| `chunks` (DMA memory) | 7,680 bytes | 7,680 bytes |
+| | 8 bpp | 4 bpp | 2 bpp | 1 bpp |
+| --- | --- | --- | --- | --- |
+| Colours | 256 | 16 | 4 | 2 |
+| `frames` (any RAM, SDRAM included) | 115,200 bytes | 57,600 bytes | 28,800 bytes | 14,400 bytes |
+| `chunks` (DMA memory) | 7,680 bytes | 7,680 bytes | 7,680 bytes | 7,680 bytes |
 
 ### Rules for frames
 
@@ -111,7 +112,7 @@ With `hw.Init(true)`, which runs the processor at 480 MHz, `FAST` is 24 MHz and
 | `include/st7789/st7789_backlight.h`, `src/st7789_backlight.cpp` | `Backlight`: optional PWM dimming |
 | `src/spi_clock.h`, `src/spi_clock.cpp` | Internal: SPI source clock and pin speed |
 | `include/st7789/st7789_ui.h` | Connects the display to libDaisy's `UI` class. Only include it if you use `UI` |
-| `include/st7789/palette.h` | `Palette<Bpp>`, named indices in `pal::` |
+| `include/st7789/palette.h` | `ColorIndex<Bpp>`, `Palette<Bpp>`, named indices in `pal1::`, `pal2::`, `pal4::` and `pal8::` |
 | `include/st7789/indexed_canvas.h`, `src/indexed_canvas.cpp` | `IndexedCanvas<Bpp>`: pixel, lines, polyline, rectangles, images, text, all clipped |
 | `include/st7789/bitmap.h` | `Bitmap<Bpp>`: an image at 1, 2 or 4 bits per pixel |
 | `include/st7789/font.h` | `Font`: lets the canvas use libDaisy's fonts |
@@ -119,7 +120,7 @@ With `hw.Init(true)`, which runs the processor at 480 MHz, `FAST` is 24 MHz and
 | `include/st7789/geometry.h` | `Point` |
 | `st7789.mk` | Makefile fragment: adds sources and include path |
 | `examples/panel_bringup/` | Test program: colour fills with timing, offset/rotation test screens |
-| `examples/canvas_primitives/` | Test program: drawing screens at 8 and 4 bpp, stress test, timings |
+| `examples/canvas_primitives/` | Test program: drawing screens at 8, 4, 2 and 1 bpp, stress test, timings |
 | `examples/text_fonts/` | Test program: every character of each font, alignment, sample menu page |
 | `examples/animation/` | Test program: moving picture with audio running, frame rate and audio timing |
 | `examples/ui_canvas/` | Test program: a graph page and a menu on top of it, with libDaisy's `UI` |
@@ -142,18 +143,44 @@ You draw palette indices; the palette decides which colour each index has.
 which also works by itself on any memory buffer.
 
 ```cpp
-display.Fill(pal::BLACK);
-display.DrawRect(10, 10, 100, 50, pal::WHITE);
-display.DrawLine(0, 0, 239, 239, pal::CYAN);
+display.Fill(pal8::BLACK);
+display.DrawRect(10, 10, 100, 50, pal8::WHITE);
+display.DrawLine(0, 0, 239, 239, pal8::CYAN);
 
-display.GetPalette().SetEntry(16, Color565::FromRgb(255, 90, 30)); // your own colour
-display.FillRect(20, 20, 30, 30, 16);
+constexpr ColorIndex<8> TRACE{16}; // your own colour
+display.GetPalette().SetEntry(TRACE, Color565::FromRgb(255, 90, 30));
+display.FillRect(20, 20, 30, 30, TRACE);
 ```
 
-- `pal::RED` is an index, for drawing. `colors::RED` is an actual colour, for
+- `pal8::RED` is an index, for drawing. `colors::RED` is an actual colour, for
   filling palette entries. Mixing them up does not compile.
 - Coordinates can be anything; drawing is cut off at the canvas edges.
-- `ST7789Display<4>` uses half the frame memory and has 16 colours.
+- `ST7789Display<Bpp>` works with 8, 4, 2 or 1 bits per pixel. Fewer bits take less
+  frame memory; the frame rate is the same.
+
+### Colour indices
+
+An index belongs to one depth, and the compiler checks that it is used there:
+
+```cpp
+constexpr ColorIndex<4> TRACE{4}; // for an ST7789Display<4>
+
+display4.Fill(TRACE + 1);         // the next entry
+display4.Fill(pal2::RED);         // does not compile: use pal4::RED
+display4.Fill(3);                 // does not compile: use ColorIndex<4>{3}
+```
+
+These are the colours a palette starts with:
+
+| Names | Colours |
+| --- | --- |
+| `pal1::` | `BLACK`, `WHITE` |
+| `pal2::` | the ones above, `RED`, `GREEN` |
+| `pal4::`, `pal8::` | the ones above, `BLUE`, `YELLOW`, `CYAN`, `MAGENTA`, `ORANGE`, `PURPLE`, `DARK_RED`, `DARK_GREEN`, `DARK_BLUE`, `DARK_GREY`, `GREY`, `LIGHT_GREY` |
+
+- The same name has the same index and the same colour everywhere.
+- `ColorIndex<Bpp>{n}` keeps only the low bits of `n`, so choose a number that fits.
+- The compiler can't tell apart the indices of two palettes with the same depth.
 
 ## Images
 
@@ -161,13 +188,13 @@ display.FillRect(20, 20, 30, 30, 16);
 static const uint8_t   LOGO_DATA[] = {0x3C, 0x42 /* ... */};
 static const Bitmap<1> LOGO        = {LOGO_DATA, 120, 120}; // width, height
 
-display.DrawBitmap(60, 20, LOGO, pal::ORANGE);               // see-through
-display.DrawBitmap(60, 20, LOGO, {pal::BLACK, pal::ORANGE}); // 0 bits, 1 bits
+display.DrawBitmap(60, 20, LOGO, pal8::ORANGE);               // see-through
+display.DrawBitmap(60, 20, LOGO, {pal8::BLACK, pal8::ORANGE}); // 0 bits, 1 bits
 ```
 
 The pixels of a `Bitmap<Bpp>` are small numbers. The list in `DrawBitmap` says
 which palette index each one is drawn with. The depth of the image does not have
-to match the display's.
+to match the display's, but the indices do.
 
 | Type | Colours | 120x120 takes |
 | --- | --- | --- |
@@ -178,12 +205,13 @@ to match the display's.
 ```cpp
 // 2 bits per pixel: four indices. Pixels with the value 0 are left out.
 display.DrawBitmap(60, 20, SMOOTH_LOGO,
-                   {0, pal::DARK_GREY, pal::LIGHT_GREY, pal::WHITE}, 0);
+                   {pal8::BLACK, pal8::DARK_GREY, pal8::LIGHT_GREY, pal8::WHITE}, 0);
 ```
 
 - The last argument is a pixel value, not a palette index. Without it, every
   pixel is drawn.
-- Give all 2, 4 or 16 indices. Missing ones become 0 without a compiler warning.
+- Give all 2, 4 or 16 indices. With fewer, the code does not compile, except that a
+  single index with a `Bitmap<1>` draws it see-through.
 - Declare the data `static const`, so that it stays in flash.
 - To centre an image: `(display.Width() - LOGO.width) / 2`.
 - Rows start on a new byte, with the leftmost pixel in the highest bits. For 1 bit
@@ -195,17 +223,17 @@ display.DrawBitmap(60, 20, SMOOTH_LOGO,
 Pass any libDaisy font directly:
 
 ```cpp
-display.DrawString(4, 4, "LORENZ", Font_7x10, pal::WHITE);            // see-through
-display.DrawString(4, 20, "28.00", Font_11x18, pal::WHITE, pal::BLACK); // with background
+display.DrawString(4, 4, "LORENZ", Font_7x10, pal8::WHITE);            // see-through
+display.DrawString(4, 20, "28.00", Font_11x18, pal8::WHITE, pal8::BLACK); // with background
 
 // Centred in a rectangle: x, y, width, height
 display.DrawStringAligned("OK", Font_16x26, daisy::Rectangle(20, 180, 200, 40),
-                         daisy::Alignment::centered, pal::GREEN);
+                         daisy::Alignment::centered, pal8::GREEN);
 
 // Two colours on one line: DrawString returns the width of the text
 int16_t x = 4;
-x += display.DrawString(x, 60, "Rho ", Font_11x18, pal::GREY);
-display.DrawString(x, 60, "28.00", Font_11x18, pal::WHITE);
+x += display.DrawString(x, 60, "Rho ", Font_11x18, pal8::GREY);
+display.DrawString(x, 60, "28.00", Font_11x18, pal8::WHITE);
 ```
 
 - Without a background colour the text is see-through; with one, it covers
@@ -228,7 +256,7 @@ class GraphPage : public daisy::UiPage
     void Draw(const daisy::UiCanvasDescriptor& canvas) override
     {
         auto& display = DisplayFrom<8>(canvas);
-        display.DrawString(4, 4, "LORENZ", Font_7x10, pal::WHITE);
+        display.DrawString(4, 4, "LORENZ", Font_7x10, pal8::WHITE);
     }
 };
 
@@ -259,7 +287,7 @@ colours of your choice:
 ```cpp
 #include "st7789/st7789_onebit.h"
 
-OneBitAdapter<8> one_bit(display, pal::ORANGE, pal::BLACK);
+OneBitAdapter<8> one_bit(display, pal8::ORANGE, pal8::BLACK);
 
 one_bit.Fill(false);
 one_bit.SetCursor(4, 4);
@@ -338,9 +366,10 @@ Backlight (Lite) can stay unconnected.
 
 Expected screens, left to right: lines, clipping, waveform, palette at 8 bpp,
 palette at 4 bpp, bitmaps. The program shows lines, clipping, palette, waveform
-and bitmaps at 8 bpp, then the same at 4 bpp. All but the palette screen must look the same at
-both depths. A screen of random shapes ends each round, and USB serial must
-report `stress test: PASS` for both depths.
+and bitmaps at 8 bpp, then the same at 4, 2 and 1 bpp. All but the palette screen
+must look the same at 8 and 4 bpp. At 2 and 1 bpp the shapes are the same, but
+dark colours become black and the others change. A screen of random shapes ends
+each round, and USB serial must report `stress test: PASS` for all four depths.
 
 ## What to check: text_fonts
 

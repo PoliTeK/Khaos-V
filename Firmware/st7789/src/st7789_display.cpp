@@ -35,7 +35,7 @@ ST7789Display<Bpp>::Init(Transport& transport, const Config& cfg)
 
     panel_.Init(transport, cfg.panel);
     AttachBackBuffer();
-    this->Fill(0);
+    this->Fill(ColorIndex<Bpp>(0));
     return Result::OK;
 }
 
@@ -169,7 +169,7 @@ void ST7789Display<Bpp>::SetRotation(Rotation r)
         return;
     panel_.SetRotation(r);
     AttachBackBuffer();
-    this->Fill(0);
+    this->Fill(ColorIndex<Bpp>(0));
 }
 
 template <int Bpp>
@@ -181,5 +181,7 @@ void ST7789Display<Bpp>::DisplayOn(bool on)
 
 template class ST7789Display<8>;
 template class ST7789Display<4>;
+template class ST7789Display<2>;
+template class ST7789Display<1>;
 
 } // namespace st7789

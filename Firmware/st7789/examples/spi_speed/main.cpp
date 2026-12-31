@@ -41,20 +41,20 @@ static Color565 DMA_BUFFER_MEM_SECTION chunks[ChunkBufferSize(WIDTH, HEIGHT)];
 
 static void DrawFrame(const char* name, const char* info, uint32_t frame)
 {
-    display.Fill(pal::BLACK);
+    display.Fill(pal8::BLACK);
 
     for(int16_t y = 80; y < 160; y++)
         for(int16_t x = 20 + y % 2; x < 220; x += 2)
-            display.DrawPixel(x, y, pal::WHITE);
+            display.DrawPixel(x, y, pal8::WHITE);
 
     for(int i = 0; i < STRIP_ENTRIES; i++)
-        display.FillRect(i * 4, 180, 4, 40, ColorIndex(STRIP_FIRST + i));
+        display.FillRect(i * 4, 180, 4, 40, ColorIndex<8>(STRIP_FIRST + i));
 
-    display.FillRect(int16_t(frame * 2 % (WIDTH + 8)) - 8, 72, 8, 156, pal::WHITE);
+    display.FillRect(int16_t(frame * 2 % (WIDTH + 8)) - 8, 72, 8, 156, pal8::WHITE);
 
-    display.DrawString(10, 10, name, Font_16x26, pal::YELLOW);
-    display.DrawString(10, 42, info, Font_11x18, pal::CYAN);
-    display.DrawRect(0, 0, WIDTH, HEIGHT, pal::YELLOW);
+    display.DrawString(10, 10, name, Font_16x26, pal8::YELLOW);
+    display.DrawString(10, 42, info, Font_11x18, pal8::CYAN);
+    display.DrawRect(0, 0, WIDTH, HEIGHT, pal8::YELLOW);
 }
 
 /** Blinks the LED forever. */
@@ -89,7 +89,7 @@ static void RunTest(const char* name, SpiSpeed speed)
     for(int i = 0; i < STRIP_ENTRIES; i++)
     {
         const int level = i * 255 / (STRIP_ENTRIES - 1);
-        display.GetPalette().SetEntry(STRIP_FIRST + i,
+        display.GetPalette().SetEntry(ColorIndex<8>(STRIP_FIRST + i),
                                       Color565::FromRgb(level, 80, 255 - level));
     }
 
