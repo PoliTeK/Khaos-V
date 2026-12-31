@@ -112,7 +112,8 @@ With `hw.Init(true)`, which runs the processor at 480 MHz, `FAST` is 24 MHz and
 | `src/spi_clock.h`, `src/spi_clock.cpp` | Internal: SPI source clock and pin speed |
 | `include/st7789/st7789_ui.h` | Connects the display to libDaisy's `UI` class. Only include it if you use `UI` |
 | `include/st7789/palette.h` | `Palette<Bpp>`, named indices in `pal::` |
-| `include/st7789/indexed_canvas.h`, `src/indexed_canvas.cpp` | `IndexedCanvas<Bpp>`: pixel, lines, polyline, rectangles, text, all clipped |
+| `include/st7789/indexed_canvas.h`, `src/indexed_canvas.cpp` | `IndexedCanvas<Bpp>`: pixel, lines, polyline, rectangles, images, text, all clipped |
+| `include/st7789/bitmap.h` | `Bitmap<Bpp>`: an image at 1, 2 or 4 bits per pixel |
 | `include/st7789/font.h` | `Font`: lets the canvas use libDaisy's fonts |
 | `include/st7789/palette_expander.h`, `src/palette_expander.cpp` | `ExpandRows()`: canvas rows to RGB565 for the panel |
 | `include/st7789/geometry.h` | `Point` |
@@ -153,6 +154,41 @@ display.FillRect(20, 20, 30, 30, 16);
   filling palette entries. Mixing them up does not compile.
 - Coordinates can be anything; drawing is cut off at the canvas edges.
 - `ST7789Display<4>` uses half the frame memory and has 16 colours.
+
+## Images
+
+```cpp
+static const uint8_t   LOGO_DATA[] = {0x3C, 0x42 /* ... */};
+static const Bitmap<1> LOGO        = {LOGO_DATA, 120, 120}; // width, height
+
+display.DrawBitmap(60, 20, LOGO, pal::ORANGE);               // see-through
+display.DrawBitmap(60, 20, LOGO, {pal::BLACK, pal::ORANGE}); // 0 bits, 1 bits
+```
+
+The pixels of a `Bitmap<Bpp>` are small numbers. The list in `DrawBitmap` says
+which palette index each one is drawn with. The depth of the image does not have
+to match the display's.
+
+| Type | Colours | 120x120 takes |
+| --- | --- | --- |
+| `Bitmap<1>` | 2 | 1,800 bytes |
+| `Bitmap<2>` | 4, for example one colour with smooth edges | 3,600 bytes |
+| `Bitmap<4>` | 16 | 7,200 bytes |
+
+```cpp
+// 2 bits per pixel: four indices. Pixels with the value 0 are left out.
+display.DrawBitmap(60, 20, SMOOTH_LOGO,
+                   {0, pal::DARK_GREY, pal::LIGHT_GREY, pal::WHITE}, 0);
+```
+
+- The last argument is a pixel value, not a palette index. Without it, every
+  pixel is drawn.
+- Give all 2, 4 or 16 indices. Missing ones become 0 without a compiler warning.
+- Declare the data `static const`, so that it stays in flash.
+- To centre an image: `(display.Width() - LOGO.width) / 2`.
+- Rows start on a new byte, with the leftmost pixel in the highest bits. For 1 bit
+  per pixel, [image2cpp](https://github.com/javl/image2cpp) makes this with
+  "Horizontal - 1 bit per pixel" and "Swap bits in bytes" off.
 
 ## Text
 
@@ -301,8 +337,8 @@ Backlight (Lite) can stay unconnected.
 ![Expected screens](examples/canvas_primitives/expected.png)
 
 Expected screens, left to right: lines, clipping, waveform, palette at 8 bpp,
-palette at 4 bpp. The program shows lines, clipping, palette and waveform at
-8 bpp, then the same at 4 bpp. All but the palette screen must look the same at
+palette at 4 bpp, bitmaps. The program shows lines, clipping, palette, waveform
+and bitmaps at 8 bpp, then the same at 4 bpp. All but the palette screen must look the same at
 both depths. A screen of random shapes ends each round, and USB serial must
 report `stress test: PASS` for both depths.
 

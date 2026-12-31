@@ -1,5 +1,6 @@
 #pragma once
 #include "st7789/indexed_canvas.h"
+#include "test_bitmaps.h"
 
 // The test screens. They only use the canvas, so they also show how each
 // drawing call is used. Drawn for 240x240 but any size works.
@@ -101,4 +102,43 @@ void DrawWaveScreen(st7789::IndexedCanvas<Bpp>& c)
     }
     c.DrawPolyline(trace, N, pal::GREEN);
     c.DrawRect(0, 0, w, h, pal::GREY);
+}
+
+/** Images at 1, 2 and 4 bits per pixel over a striped background. Expect:
+ *  - top: the same butterfly see-through, on a black square, and with smooth
+ *    edges on a black square
+ *  - middle: 16 colour bars, then the same with a gap instead of the red bar
+ *    (the dark blue bar matches the background, so it looks like a gap in both)
+ *  - corners: a butterfly cut off at each corner of the screen */
+template <int Bpp>
+void DrawBitmapScreen(st7789::IndexedCanvas<Bpp>& c)
+{
+    using namespace st7789;
+    const int16_t w = c.Width(), h = c.Height();
+    const int16_t cx = w / 2, cy = h / 2;
+    const int16_t s = BUTTERFLY_1BPP.width;
+    c.Fill(pal::DARK_BLUE);
+    for(int16_t y = 0; y < h; y += 8)
+        c.DrawHLine(0, y, w, pal::DARK_GREY);
+
+    // Same image at 1 bpp twice, then at 2 bpp with grey edge pixels.
+    c.DrawBitmap(cx - s / 2 - s - 10, 45, BUTTERFLY_1BPP, pal::ORANGE);
+    c.DrawBitmap(cx - s / 2, 45, BUTTERFLY_1BPP, {pal::BLACK, pal::WHITE});
+    c.DrawBitmap(cx + s / 2 + 10,
+                 45,
+                 BUTTERFLY_2BPP,
+                 {pal::BLACK, pal::DARK_GREY, pal::LIGHT_GREY, pal::WHITE});
+
+    // Pixel values 0 to 15, here drawn with the palette index of the same number.
+    static const ColorIndex SAME[16]
+        = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+    const int16_t bars_x = cx - BARS_4BPP.width / 2;
+    c.DrawBitmap(bars_x, cy, BARS_4BPP, SAME);
+    c.DrawBitmap(bars_x, cy + 20, BARS_4BPP, SAME, pal::RED);
+
+    // Half of each image is off-screen in both directions.
+    c.DrawBitmap(-s / 2, -s / 2, BUTTERFLY_1BPP, pal::RED);
+    c.DrawBitmap(w - s / 2, -s / 2, BUTTERFLY_1BPP, pal::GREEN);
+    c.DrawBitmap(-s / 2, h - s / 2, BUTTERFLY_1BPP, pal::CYAN);
+    c.DrawBitmap(w - s / 2, h - s / 2, BUTTERFLY_1BPP, pal::WHITE);
 }

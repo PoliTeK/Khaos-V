@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include "hid/disp/graphics_common.h" // daisy::Rectangle, daisy::Alignment
+#include "st7789/bitmap.h"
 #include "st7789/font.h"
 #include "st7789/geometry.h"
 #include "st7789/palette.h"
@@ -75,6 +76,34 @@ class IndexedCanvas
      *  h <= 0. */
     void FillRect(int16_t x, int16_t y, int16_t w, int16_t h, ColorIndex c);
 
+    /** Draws an image. (x, y) is its top-left corner. Nothing if it has no
+     *  data, or if its width or height is <= 0.
+     *
+     *      canvas.DrawBitmap(x, y, LOGO, {pal::BLACK, pal::ORANGE});
+     *
+     *  @param indices     The palette index for each pixel value: 2, 4 or 16
+     *                     of them, for 1, 2 or 4 bits per pixel. Give all of
+     *                     them: missing ones in a {...} list become 0, without
+     *                     a compiler warning.
+     *  @param transparent Pixel value (not palette index) to leave out, so
+     *                     that the background shows through. -1 for none. */
+    template <int BmpBpp>
+    void DrawBitmap(int16_t               x,
+                    int16_t               y,
+                    const Bitmap<BmpBpp>& bmp,
+                    const ColorIndex (&indices)[1 << BmpBpp],
+                    int transparent = -1)
+    {
+        DrawBitmapData(
+            x, y, bmp.data, bmp.width, bmp.height, BmpBpp, indices, transparent);
+    }
+
+    /** Draws the 1 bits of an image in one colour and leaves out the 0 bits. */
+    void DrawBitmap(int16_t x, int16_t y, const Bitmap<1>& bmp, ColorIndex fg)
+    {
+        DrawBitmap(x, y, bmp, {0, fg}, 0);
+    }
+
     // Text. Positions are the top-left corner of the first character. The
     // versions without a background colour leave the pixels between the
     // strokes as they are; the versions with one fill them, so new text can
@@ -140,6 +169,16 @@ class IndexedCanvas
 
     // Clips [x0, x1) x [y0, y1) and fills it.
     void FillArea(int32_t x0, int32_t y0, int32_t x1, int32_t y1, ColorIndex c);
+
+    // One loop for all bitmap depths. `indices` has 1 << bpp entries.
+    void DrawBitmapData(int32_t           x,
+                        int32_t           y,
+                        const uint8_t*    data,
+                        int32_t           w,
+                        int32_t           h,
+                        int               bpp,
+                        const ColorIndex* indices,
+                        int               transparent);
 
     // bg is only used if opaque.
     void DrawGlyph(int32_t      x,

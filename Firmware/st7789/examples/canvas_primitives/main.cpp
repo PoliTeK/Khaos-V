@@ -1,8 +1,8 @@
 // Milestone 2: palette and canvas primitives on the Daisy Seed.
 //
-// Shows four screens at 8 bpp, then the same four at 4 bpp, 3 s each:
-// lines, clipping, palette, waveform. screens.h says what to expect.
-// Lines, clipping and waveform must look identical at both depths.
+// Shows five screens at 8 bpp, then the same five at 4 bpp, 3 s each:
+// lines, clipping, palette, waveform, bitmaps. screens.h says what to expect.
+// All but the palette screen must look identical at both depths.
 //
 // Between rounds a stress test draws thousands of random, partly off-screen
 // shapes and checks that no byte outside the buffer was changed. The result
@@ -101,7 +101,7 @@ static bool StressTest(IndexedCanvas<Bpp>& canvas)
         const int16_t    x = Rand(-300, 540), y = Rand(-300, 540);
         const int16_t    a = Rand(-300, 540), b = Rand(-300, 540);
         const ColorIndex c = ColorIndex(Rand(1, 15));
-        switch(i % 6)
+        switch(i % 7)
         {
             case 0: canvas.DrawPixel(x, y, c); break;
             case 1: canvas.DrawLine(x, y, a, b, c); break;
@@ -109,6 +109,7 @@ static bool StressTest(IndexedCanvas<Bpp>& canvas)
             case 3: canvas.FillRect(x, y, a / 8, b / 8, c); break;
             case 4: canvas.DrawHLine(x, y, a, c); break;
             case 5: canvas.DrawVLine(x, y, b, c); break;
+            case 6: canvas.DrawBitmap(x, y, BUTTERFLY_1BPP, c); break;
         }
     }
 
@@ -132,6 +133,7 @@ static void RunAll(IndexedCanvas<Bpp>& canvas, const Palette<Bpp>& palette)
     RunScreen("clipping", canvas, palette, DrawClippingScreen<Bpp>);
     RunScreen("palette", canvas, palette, DrawPaletteScreen<Bpp>);
     RunScreen("waveform", canvas, palette, DrawWaveScreen<Bpp>);
+    RunScreen("bitmaps", canvas, palette, DrawBitmapScreen<Bpp>);
 
     const bool ok = StressTest(canvas);
     hw.PrintLine("%d bpp stress test: %s", Bpp, ok ? "PASS" : "FAIL");

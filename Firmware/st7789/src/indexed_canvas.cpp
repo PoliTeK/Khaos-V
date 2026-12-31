@@ -187,6 +187,40 @@ void IndexedCanvas<Bpp>::DrawPolyline(const Point* points, size_t n, ColorIndex 
 }
 
 template <int Bpp>
+void IndexedCanvas<Bpp>::DrawBitmapData(int32_t           x,
+                                        int32_t           y,
+                                        const uint8_t*    data,
+                                        int32_t           w,
+                                        int32_t           h,
+                                        int               bpp,
+                                        const ColorIndex* indices,
+                                        int               transparent)
+{
+    if(data == nullptr || w <= 0 || h <= 0)
+        return;
+
+    // The part of the image that is on the canvas; empty if it is outside.
+    const int32_t col0 = x < 0 ? -x : 0;
+    const int32_t row0 = y < 0 ? -y : 0;
+    const int32_t col1 = x + w > width_ ? width_ - x : w;
+    const int32_t row1 = y + h > height_ ? height_ - y : h;
+
+    const size_t stride = CanvasStride(bpp, w); // same row layout as a canvas
+    const int    mask   = (1 << bpp) - 1;
+    for(int32_t row = row0; row < row1; row++)
+    {
+        const uint8_t* src = data + size_t(row) * stride;
+        for(int32_t col = col0; col < col1; col++)
+        {
+            const int32_t bit   = col * bpp; // from the left end of the row
+            const int     value = (src[bit >> 3] >> (8 - bpp - (bit & 7))) & mask;
+            if(value != transparent)
+                PutPixel(x + col, y + row, indices[value]);
+        }
+    }
+}
+
+template <int Bpp>
 void IndexedCanvas<Bpp>::DrawGlyph(int32_t      x,
                                    int32_t      y,
                                    const Glyph& glyph,
