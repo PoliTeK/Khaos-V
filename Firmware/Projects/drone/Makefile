@@ -13,6 +13,11 @@ CPP_STANDARD := -std=gnu++17
 
 DEBUG ?= 1
 
+# Do not print the commands. Use "make VERBOSE=1" to print them.
+ifndef VERBOSE
+MAKEFLAGS += --silent
+endif
+
 # Core location and generic Makefile.
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
 

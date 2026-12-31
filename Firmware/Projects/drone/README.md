@@ -11,6 +11,7 @@ The user interface is described in [ui/MENU.md](ui/MENU.md).
 ```sh
     make                 # debug build: waits for a PC to open the serial port
     make release
+    make VERBOSE=1       # also print the commands
     make flash-usage     # flash taken by each source file, from the largest
 ```
 
