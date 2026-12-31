@@ -119,6 +119,7 @@ With `hw.Init(true)`, which runs the processor at 480 MHz, `FAST` is 24 MHz and
 | `include/st7789/palette_expander.h`, `src/palette_expander.cpp` | `ExpandRows()`: canvas rows to RGB565 for the panel |
 | `include/st7789/geometry.h` | `Point` |
 | `st7789.mk` | Makefile fragment: adds sources and include path |
+| `tools/png_to_bitmap.py` | Converts a single-colour PNG to a header with a `Bitmap` |
 | `examples/panel_bringup/` | Test program: colour fills with timing, offset/rotation test screens |
 | `examples/canvas_primitives/` | Test program: drawing screens at 8, 4, 2 and 1 bpp, stress test, timings |
 | `examples/text_fonts/` | Test program: every character of each font, alignment, sample menu page |
@@ -214,9 +215,23 @@ display.DrawBitmap(60, 20, SMOOTH_LOGO,
   single index with a `Bitmap<1>` draws it see-through.
 - Declare the data `static const`, so that it stays in flash.
 - To centre an image: `(display.Width() - LOGO.width) / 2`.
-- Rows start on a new byte, with the leftmost pixel in the highest bits. For 1 bit
-  per pixel, [image2cpp](https://github.com/javl/image2cpp) makes this with
-  "Horizontal - 1 bit per pixel" and "Swap bits in bytes" off.
+- Rows start on a new byte, with the leftmost pixel in the highest bits.
+
+### Converting a PNG
+
+`tools/png_to_bitmap.py` makes the header from a single-colour PNG, such as a logo.
+It needs Python 3 and Pillow (`pip install pillow`).
+
+```sh
+python3 tools/png_to_bitmap.py logo.png --name LOGO --bpp 2 --width 120 -o logo.hpp
+```
+
+- The pixel value 0 is the background and the highest one is the logo. At 2 and 4
+  bits per pixel, the values between them smooth the edges.
+- The values come from the opacity if the PNG has transparent parts, otherwise from
+  the brightness. For a dark logo on a light background, add `--invert`.
+- `--width` resizes the image and keeps its proportions.
+- `--preview out.png` shows the result, 4 times larger.
 
 ## Text
 
