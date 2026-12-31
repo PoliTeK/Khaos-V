@@ -28,12 +28,29 @@ The user interface is described in [ui/MENU.md](ui/MENU.md).
 | `math/` | Vectors, range conversions, models not in use yet |
 | `sync/` | Data exchange between interrupts and main loop |
 | `scripts/` | Scripts that run on the PC |
+| `logo/` | Source image of the logo |
 
 The main loop reads the inputs, updates `PatchState` and publishes an
 `EngineSnapshot` with the final parameters.
 The DAC callback, which runs in an interrupt, takes the newest snapshot
 and computes the next output samples.
 The main loop and the DAC callback only share the `Engine` object.
+
+## Changing the logo
+
+The logo is in `logo/politek.png`. The firmware uses `ui/logo.hpp`, which is generated
+from it with a script of the display driver.
+After changing the image, run from this directory:
+
+```sh
+    pip install pillow    # only the first time
+    python3 ../../st7789/tools/png_to_bitmap.py logo/politek.png \
+        --bpp 2 --width 200 --invert -o ui/logo.hpp
+```
+
+- `--invert` is needed because the image is black on white.
+- Keep `--bpp 2`: `LogoPage::Draw()` and the palette use 4 colors for the logo.
+- Add `--preview preview.png` to see the result without flashing the module.
 
 ## Adding a digital model
 

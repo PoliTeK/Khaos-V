@@ -9,6 +9,10 @@ From now on, these encoders will be referred to as:
 - `P1`: First parameter knob
 - `P2`: Second parameter knob
 
+## Startup
+The logo is shown for 2 seconds, then the graph page opens. The encoders have no
+effect until then, but the output CVs are already active.
+
 ## Model Selection `MS`
 `MS` by default is used to switch between 3 modes:
 - `A1`: Analog model 1
@@ -58,12 +62,14 @@ automatically from the parameters of the model, so that they don't clip.
 Pressing `DS` opens the options:
 - turning `MS` selects an option;
 - turning `DS` changes its value;
+- pressing `MS` opens the selected page, for `Show credits`;
 - pressing `DS` closes the page.
 
 | Option | Effect |
 |---|---|
 | Model speed | Multiplies the speed of the current digital model, from 0.25 to 4. It changes the pace of both the output CVs and the graph |
 | Backlight | Brightness of the display, from 5% to 100%. It starts at 70% |
+| Show credits | Shows the logo until any button is pressed |
 
 Each model remembers its own speed while the module is on.
 The options are not saved when the module is turned off.
@@ -85,5 +91,5 @@ The graph page shows the values set with the encoders, without the CVs.
   point. This can happen when its parameters change while it is running.
 - `Digipots not found`: the digipots did not answer when the module was turned on,
   so `P1`, `P2` and the CVs cannot control the analog models.
-  It is shown for 5 seconds at the start, and always in `A1` and `A2`.
+  It is shown for 5 seconds after the logo, and always in `A1` and `A2`.
   The digital model works normally.

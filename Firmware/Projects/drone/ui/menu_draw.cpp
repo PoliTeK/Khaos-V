@@ -3,6 +3,7 @@
 #include "palette.hpp"
 #include "st7789/font.h"
 #include "st7789/st7789_ui.h"
+#include "logo.hpp"
 
 #include <util/oled_fonts.h>
 
@@ -25,7 +26,7 @@ static_assert(GRAPH_SAMPLE_COUNT % palette::GRAPH_SHADES == 0);
 /// How long the message about a model reset stays on screen
 constexpr uint32_t RESET_MESSAGE_TIME = 2000; // ms
 
-/// How long the notice about the digipots stays on screen after the start
+/// How long the notice about the digipots stays on screen, after the logo
 constexpr uint32_t DIGIPOT_NOTICE_TIME = 5000; // ms
 
 // Map normalized coordinates (x, y in [-1, 1]) to screen coordinates
@@ -211,4 +212,33 @@ void ParametersMenu::Draw(UiCanvasDescriptor const &canvas) {
 
     // `active_items` and not the array capacity ITEM_COUNT
     draw_items(driver, menu_items.data(), active_items, GetSelectedItemIdx(), 32);
+}
+
+
+void LogoPage::Draw(const UiCanvasDescriptor &canvas) {
+    auto& driver = DisplayFrom<display::BPP>(canvas);
+
+    const int16_t LOGO_X = (display::WIDTH - LOGO.width)/2;
+    const int16_t LOGO_Y = display::HEIGHT/3; // 80
+
+    // The logo is 200x85, so it goes from y=80 to y=164
+    const int16_t MARGIN_Y = 20;
+    const int16_t SUBTITLE_Y = LOGO_Y + LOGO.height + MARGIN_Y;
+
+    driver.DrawBitmap(LOGO_X, LOGO_Y, LOGO, {
+        palette::BACKGROUND, palette::LOGO, palette::LOGO + 1, palette::LOGO + 2
+    });
+
+    Rectangle subtitle_rect{ LOGO_X, SUBTITLE_Y, LOGO.width, font.FontHeight };
+
+    driver.DrawStringAligned("Khaos-V", font, subtitle_rect, daisy::Alignment::centered, palette::TEXT);
+
+    // Draw help text if the logo page was opened without a timer
+    if (duration_ms == 0) {
+        const int16_t HELP_Y = display::HEIGHT - 4 - font_small.FontHeight;
+        driver.DrawString(4, HELP_Y, "Press anything to quit", font_small, palette::TEXT);
+    } else if (System::GetNow() - open_time_ms_ >= duration_ms) {
+        // After drawing, otherwise the last frame would be empty
+        Close();
+    }
 }

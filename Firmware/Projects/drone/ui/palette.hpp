@@ -16,9 +16,14 @@ namespace khaos::palette {
     constexpr ColorIndex SELECTION{2}; // rectangle around the selected item
     constexpr ColorIndex WARNING{3};
 
+    // Shades of the logo, from the darkest (LOGO) to the brightest (LOGO + LOGO_SHADES - 1).
+    // It has 2 bits per pixel: the fourth and darkest color is BACKGROUND
+    constexpr ColorIndex LOGO{4};
+    constexpr size_t LOGO_SHADES = 3;
+
     // Shades of the graph trace, from the oldest part (GRAPH) to the newest
     // (GRAPH + GRAPH_SHADES - 1)
-    constexpr ColorIndex GRAPH{4};
+    constexpr ColorIndex GRAPH{7};
     constexpr size_t GRAPH_SHADES = 8;
 
     // TODO: choose the final colors
@@ -28,6 +33,11 @@ namespace khaos::palette {
         p.SetEntry(TEXT, colors::WHITE);
         p.SetEntry(SELECTION, colors::WHITE);
         p.SetEntry(WARNING, Color565::FromRgb(0xFF, 0x8C, 0x00)); // orange
+
+        // Even steps from the background to white
+        p.SetGradient(LOGO, LOGO + LOGO_SHADES - 1,
+                      0x65, 0x65, 0x65,
+                      0xFF, 0xFF, 0xFF);
 
         // The oldest shade must stay brighter than the background
         p.SetGradient(GRAPH, GRAPH + GRAPH_SHADES - 1,

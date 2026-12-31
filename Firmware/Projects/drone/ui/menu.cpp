@@ -11,6 +11,7 @@ using namespace st7789;
 static UiCanvasDescriptor canvas_descriptor{};
 
 static GraphPage graph_page{nullptr, nullptr};
+static LogoPage logo_page;
 static ModelListMenu model_list_menu{nullptr};
 static ParametersMenu parameters_menu_P1{nullptr, true};
 static ParametersMenu parameters_menu_P2{nullptr, false};
@@ -27,7 +28,6 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
     graph_page.patch = &patch;
     graph_page.engine = &engine;
     graph_page.digipots_found = digipots_found;
-    graph_page.start_time = System::GetNow();
 
     model_list_menu.patch = &patch;
 
@@ -56,6 +56,7 @@ bool khaos::init_ui(UI &ui, UiEventQueue &queue, PatchState &patch,
     ui.Init(queue, special_ids, {canvas_descriptor});
 
     ui.OpenPage(graph_page);
+    ui.OpenPage(logo_page);
     return true;
 }
 
@@ -94,7 +95,13 @@ bool GraphPage::OnValueEncoderTurned(int16_t turns, uint16_t steps_per_revolutio
     return true;
 }
 
-void GraphPage::OnFocusGained() { menu_state = MenuState::NoMenu; }
+void GraphPage::OnFocusGained() {
+    menu_state = MenuState::NoMenu;
+
+    // Not in OnShow(): that is called before the logo covers this page.
+    // It has no effect once `starting` is false.
+    start_time = System::GetNow();
+}
 
 ModelListMenu::ModelListMenu(PatchState *patch) : patch(patch) {
     for (size_t i = 0; i < NUM_MODELS; i++) {
@@ -228,11 +235,22 @@ void OptionsMenu::OnShow() {
     menu_items[1].type = AbstractMenu::ItemType::valueItem;
     menu_items[1].asMappedValueItem.valueToModify = &patch->backlight;
 
+    menu_items[2].text = "Show credits";
+    menu_items[2].type = AbstractMenu::ItemType::openUiPageItem;
+    menu_items[2].asOpenUiPageItem.pageToOpen = &logo_page;
+
+    // From here, the logo page stays until a button is pressed
+    logo_page.duration_ms = 0;
+
     // MS selects an option and DS changes its value, so there is no need to "enter" it
     Init(menu_items.data(), menu_items.size(), Orientation::upDownSelectLeftRightModify, false);
 }
 
 bool OptionsMenu::OnMenuEncoderActivityChanged(bool is_currently_active) {
+    if (is_currently_active) {
+        // Opens the selected page. It does nothing on the options with a value
+        OnOkayButton(1, false);
+    }
     // don't propagate events to previous pages
     return true;
 }
@@ -242,4 +260,27 @@ bool OptionsMenu::OnValueEncoderActivityChanged(bool is_currently_active) {
         Close();
     }
     return true;
+}
+
+void LogoPage::OnShow() { open_time_ms_ = System::GetNow(); }
+
+// OnUserInteraction() can't be used for this: it is also called for the event
+// that opened the page, and when a button is released
+bool LogoPage::on_button(bool is_pressed) {
+    if (is_pressed && duration_ms == 0) {
+        Close();
+    }
+    return true;
+}
+
+bool LogoPage::OnMenuEncoderActivityChanged(bool is_currently_active) {
+    return on_button(is_currently_active);
+}
+
+bool LogoPage::OnValueEncoderActivityChanged(bool is_currently_active) {
+    return on_button(is_currently_active);
+}
+
+bool LogoPage::OnEncoderActivityChanged(uint16_t encoderID, bool is_currently_active) {
+    return on_button(is_currently_active);
 }

@@ -9,6 +9,8 @@
 #include "../io/display/display.hpp" 
 
 namespace khaos {
+    constexpr uint32_t SPLASH_SCREEN_DURATION_MS = 2000;
+
     /// Initializes the UI. `patch` is the state that the UI displays and modifies.
     /// `engine` provides the samples of the graph and tells when a model is reset.
     /// If `digipots_found` is false, the graph page shows a notice.
@@ -80,7 +82,7 @@ namespace khaos {
 
             friend decltype(init_ui) init_ui;
 
-            static constexpr size_t ITEM_COUNT = 2;
+            static constexpr size_t ITEM_COUNT = 3;
             
             std::array<daisy::AbstractMenu::ItemConfig, ITEM_COUNT> menu_items;
         public:
@@ -120,9 +122,9 @@ namespace khaos {
         bool show_reset = false;
 
         bool digipots_found = true;
-        /// When the UI started, in ms
+        /// When this page was last uncovered during the start, in ms
         uint32_t start_time = 0;
-        /// True during the first seconds after the start
+        /// True until this page has been visible for some seconds
         bool starting = true;
 
         /// Zoom of the graph: at 1, the full output range fits the screen
@@ -153,6 +155,26 @@ namespace khaos {
         bool OnValueEncoderActivityChanged(bool is_currently_active) override;
         bool OnValueEncoderTurned(int16_t turns, uint16_t steps_per_revolution) override;
         
+        void Draw(const daisy::UiCanvasDescriptor& canvas) override;
+    };
+
+    /// Shows the logo: at startup, and from the options
+    class LogoPage : public daisy::UiPage {
+    private:
+        uint32_t open_time_ms_ = 0;
+
+        /// Closes the page if there is no timer. Called when any button changes.
+        bool on_button(bool is_pressed);
+
+    public:
+        /// Duration of the logo splash screen in milliseconds.
+        /// If set to 0, the splash screen stays on until a button is pressed.
+        uint32_t duration_ms = SPLASH_SCREEN_DURATION_MS;
+
+        void OnShow() override;
+        bool OnMenuEncoderActivityChanged(bool is_currently_active) override;
+        bool OnValueEncoderActivityChanged(bool is_currently_active) override;
+        bool OnEncoderActivityChanged(uint16_t encoderID, bool is_currently_active) override;
         void Draw(const daisy::UiCanvasDescriptor& canvas) override;
     };
 }
