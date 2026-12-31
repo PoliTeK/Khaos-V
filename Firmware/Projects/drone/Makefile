@@ -38,3 +38,9 @@ FORCE:
 # (it is defined by default)
 release:
 	$(MAKE) DEBUG=
+
+# Shows how much flash each source file takes. After a release build, use
+# "make flash-usage DEBUG=" to avoid building again in debug mode.
+.PHONY: flash-usage
+flash-usage: $(BUILD_DIR)/$(TARGET).elf
+	@python3 scripts/flash_usage.py $(BUILD_DIR)/$(TARGET).map

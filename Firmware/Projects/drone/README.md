@@ -9,8 +9,9 @@ The user interface is described in [ui/MENU.md](ui/MENU.md).
 ## Build instructions
 
 ```sh
-    make            # debug build: waits for a PC to open the serial port
+    make                 # debug build: waits for a PC to open the serial port
     make release
+    make flash-usage     # flash taken by each source file, from the largest
 ```
 
 ## Structure
@@ -25,6 +26,7 @@ The user interface is described in [ui/MENU.md](ui/MENU.md).
 | `io/` | Encoders, CV inputs, DAC, digipots, display setup |
 | `math/` | Vectors, range conversions, models not in use yet |
 | `sync/` | Data exchange between interrupts and main loop |
+| `scripts/` | Scripts that run on the PC |
 
 The main loop reads the inputs, updates `PatchState` and publishes an
 `EngineSnapshot` with the final parameters.
